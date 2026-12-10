@@ -1,0 +1,853 @@
+import React, { useMemo, useState, useEffect, useRef } from 'react';
+import {
+  Layers, Search, X, Compass, Camera, Train, Radio, Eye, Box, Landmark, Bike, Zap, Activity, Wind, RotateCcw, Mountain, History, Music, BookOpen, ExternalLink,
+} from 'lucide-react';
+import MetroScene3D from './components/MetroScene3D.jsx';
+import { OfficialStationBadge, SystemLogo, getStationIconClass } from './components/OfficialIcons.jsx';
+import { metroSynth, SYNTH_SCALES } from './audio/metroSynth.js';
+import { DOCS_SECTIONS } from './data/docsData.js';
+import { METRO_LINES, LEVEL_LABELS, buildStationIndex, geoToWorld } from './data/metroData.js';
+import { ARCHAEOLOGY_FINDINGS, DRAINAGE_SHAFTS } from './data/subsoilData.js';
+import { FORESTS, PARKS, LAKES } from './data/natureData.js';
+import { TRANSIT_LINES, TRANSIT_SYSTEMS, LINE_HEADWAYS_MIN } from './data/transitData.js';
+import {
+  HISTORICAL_ERAS, MONUMENTS_DATA, BIKE_LANES, ANTENNAS_DATA, POWER_GRID,
+} from './data/historyLayersData.js';
+
+const fmtTime = (s) => {
+  const h = Math.floor(s / 3600) % 24;
+  const m = Math.floor((s % 3600) / 60);
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+};
+
+// Official Wikimedia Commons SVG URLs for CDMX Mobility Systems (with graceful fallback)
+const OFFICIAL_SYSTEM_SVGS = {
+  metro: 'https://upload.wikimedia.org/wikipedia/commons/3/3a/Metro_de_la_Ciudad_de_M%C3%A9xico_logo.svg',
+  metrobus: 'https://upload.wikimedia.org/wikipedia/commons/0/07/Metrob%C3%BAs_CDMX_logo.svg',
+  cablebus: 'https://upload.wikimedia.org/wikipedia/commons/4/41/Cableb%C3%BAs_logo.svg',
+  trolebus: 'https://upload.wikimedia.org/wikipedia/commons/e/e1/Troleb%C3%BAs_CDMX_logo.svg',
+  tren_ligero: 'https://upload.wikimedia.org/wikipedia/commons/3/3e/Tren_Ligero_CDMX_logo.svg',
+};
+
+function StationPictogram({ marker, size = 60 }) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const c = marker.lines?.[0]?.color || marker.systemColor || '#38bdf8';
+
+  // Wikimedia Commons standard naming for CDMX Metro station SVGs
+  const wikiName = marker.markerType === 'station'
+    ? `Metro_${marker.name.split('/')[0].trim().replace(/\s+/g, '_')}.svg`
+    : null;
+  const wikiUrl = wikiName ? `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(wikiName)}` : null;
+
+  useEffect(() => setImgFailed(false), [marker.name]);
+
+  return (
+    <div className="picto" style={{ width: size, height: size, '--c': c, overflow: 'hidden' }}>
+      <div className="picto-inner" />
+      {wikiUrl && !imgFailed ? (
+        <img
+          src={wikiUrl}
+          alt={marker.name}
+          onError={() => setImgFailed(true)}
+          style={{ width: size * 0.72, height: size * 0.72, objectFit: 'contain', position: 'relative', zIndex: 2 }}
+        />
+      ) : (
+        <span className="em" style={{ fontSize: size * 0.46 }}>{marker.icon || '🚇'}</span>
+      )}
+      {marker.lines && (
+        <span className="num">{marker.lines.map((l) => l.id).join('·')}</span>
+      )}
+    </div>
+  );
+}
+
+function Toggle({ on, onClick, icon, title, sub, color }) {
+  return (
+    <button className={`toggle ${on ? 'on' : ''}`} onClick={onClick} style={{ '--c': color }}>
+      <span className="ic" style={{ background: `${color}22`, color }}>{icon}</span>
+      <span className="txt">
+        <b>{title}</b>
+        {sub && <small>{sub}</small>}
+      </span>
+      <span className="switch" />
+    </button>
+  );
+}
+
+function Slider({ label, value, onChange, min = 0, max = 100, suffix = '%' }) {
+  const p = ((value - min) / (max - min)) * 100;
+  return (
+    <div className="slider-row">
+      <div className="slider-head">
+        <span>{label}</span>
+        <span>{value}{suffix}</span>
+      </div>
+      <input type="range" min={min} max={max} value={value} style={{ '--p': `${p}%` }} onChange={(e) => onChange(Number(e.target.value))} />
+    </div>
+  );
+}
+
+export default function App() {
+  const [tab, setTab] = useState('capas');
+  const [eraIndex, setEraIndex] = useState(HISTORICAL_ERAS.length - 1); // Default: Hoy
+  const [cityOpacity, setCityOpacity] = useState(88);
+  const [glow, setGlow] = useState(55);
+  const [compassAngle, setCompassAngle] = useState(0);
+
+  const DEFAULT_SHOW = {
+    city: true,
+    buildings: true,
+    monuments: true,
+    nature: true,
+    topography: true,
+    history: true,
+    metro: true,
+    lake: true,
+    drainage: true,
+    archaeology: true,
+    trains: true,
+    bikes: true,
+    antennas: true,
+    seismic: false,
+    power: false,
+    ecobici: false,
+    cdmxBorder: true,
+    alcaldias: false,
+    senorios: false,
+  };
+  const DEFAULT_SYSTEMS = {
+    metrobus: true,
+    cablebus: true,
+    trolebus: true,
+    tren_ligero: true,
+    suburbano: true,
+  };
+
+  const [show, setShow] = useState(DEFAULT_SHOW);
+  const [visibleSystems, setVisibleSystems] = useState(DEFAULT_SYSTEMS);
+
+  const handleReset = () => {
+    setShow(DEFAULT_SHOW);
+    setVisibleSystems(DEFAULT_SYSTEMS);
+    setVisibleLines(Object.fromEntries(METRO_LINES.map((l) => [l.id, true])));
+    setEraIndex(HISTORICAL_ERAS.length - 1);
+    setCityOpacity(88);
+    setGlow(55);
+    setSelected(null);
+    setQuery('');
+    setCameraMode('ortho');
+    setCameraPreset({ name: 'north', ts: Date.now() });
+  };
+
+  const [visibleLines, setVisibleLines] = useState(() => Object.fromEntries(METRO_LINES.map((l) => [l.id, true])));
+  const [cameraMode, setCameraMode] = useState('ortho');
+  const [cameraPreset, setCameraPreset] = useState({ name: 'north', ts: 0 });
+  const [focusMarker, setFocusMarker] = useState(null);
+  const [selected, setSelected] = useState(null);
+  const [hovered, setHovered] = useState(null);
+  const [query, setQuery] = useState('');
+  const [timeScale, setTimeScale] = useState(10);
+  const [sim, setSim] = useState({ time: 8 * 3600, trains: 0, inService: true });
+  const [simJump, setSimJump] = useState(null);
+
+  // Synth & Docs states
+  const [synthOn, setSynthOn] = useState(false);
+  const [synthScale, setSynthScale] = useState('pentatonic_minor');
+  const [synthAuto, setSynthAuto] = useState(true);
+  const [synthDrone, setSynthDrone] = useState(false);
+  const [synthVol, setSynthVol] = useState(45);
+  const [synthSpace, setSynthSpace] = useState(40);
+  const [docsOpen, setDocsOpen] = useState(false);
+
+  const toggleSynth = () => {
+    const next = !synthOn;
+    setSynthOn(next);
+    metroSynth.setEnabled(next);
+  };
+
+  const handleSelectMarker = (m) => {
+    setSelected(m);
+    if (synthOn && m) {
+      metroSynth.triggerMarker(m, HISTORICAL_ERAS[eraIndex]?.year ?? 2026);
+    }
+  };
+
+  // Live API states
+  const [ecobiciStations, setEcobiciStations] = useState([]);
+  const [ecobiciStatus, setEcobiciStatus] = useState('idle');
+  const [liveWeather, setLiveWeather] = useState(null);
+  const searchRef = useRef(null);
+
+  const toggle = (k) => setShow((s) => ({ ...s, [k]: !s[k] }));
+
+  // Fetch live Weather & Air Quality on mount (Open-Meteo CDMX)
+  useEffect(() => {
+    Promise.all([
+      fetch('https://api.open-meteo.com/v1/forecast?latitude=19.4326&longitude=-99.1332&current=temperature_2m,wind_speed_10m,precipitation').then((r) => r.json()),
+      fetch('https://air-quality-api.open-meteo.com/v1/air-quality?latitude=19.4326&longitude=-99.1332&current=pm2_5,us_aqi').then((r) => r.json()),
+    ])
+      .then(([w, aq]) => {
+        setLiveWeather({
+          temp: w?.current?.temperature_2m,
+          wind: w?.current?.wind_speed_10m,
+          rain: w?.current?.precipitation,
+          pm25: aq?.current?.pm2_5,
+          aqi: aq?.current?.us_aqi,
+        });
+      })
+      .catch(() => {});
+  }, []);
+
+  // Fetch Live Ecobici GBFS when enabled
+  const loadEcobici = async () => {
+    setEcobiciStatus('loading');
+    try {
+      const [infoRes, statusRes] = await Promise.all([
+        fetch('https://gbfs.mex.lyftbikes.com/gbfs/en/station_information.json').then((r) => r.json()),
+        fetch('https://gbfs.mex.lyftbikes.com/gbfs/en/station_status.json').then((r) => r.json()),
+      ]);
+      const statusMap = new Map(statusRes.data.stations.map((s) => [s.station_id, s]));
+      const merged = infoRes.data.stations.slice(0, 260).map((st) => {
+        const s = statusMap.get(st.station_id) || {};
+        return {
+          id: st.station_id,
+          name: st.name,
+          lat: st.lat,
+          lon: st.lon,
+          bikes: s.num_bikes_available ?? 0,
+          docks: s.num_docks_available ?? 0,
+        };
+      });
+      setEcobiciStations(merged);
+      setEcobiciStatus('ready');
+      setShow((prev) => ({ ...prev, ecobici: true }));
+    } catch {
+      setEcobiciStatus('error');
+    }
+  };
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === '/' && document.activeElement !== searchRef.current) {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+      if (e.key === 'Escape') {
+        setSelected(null);
+        setQuery('');
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const searchable = useMemo(() => {
+    const st = buildStationIndex().map((s) => ({ ...s, depthY: -2 }));
+    const arch = ARCHAEOLOGY_FINDINGS.map((a) => ({ ...a, ...geoToWorld(a.lat, a.lon) }));
+    const dr = DRAINAGE_SHAFTS.map((d) => ({ ...d, ...geoToWorld(d.lat, d.lon) }));
+    const mon = MONUMENTS_DATA.map((m) => ({
+      markerType: 'monument', name: m.name, year: m.year, description: m.desc, icon: m.icon, lat: m.lat, lon: m.lon, ...geoToWorld(m.lat, m.lon), depthY: 1,
+    }));
+    const ants = ANTENNAS_DATA.map((a) => ({
+      markerType: 'antenna', name: a.name, elevation: a.elevation, description: a.desc, icon: '📡', lat: a.lat, lon: a.lon, ...geoToWorld(a.lat, a.lon), depthY: a.height,
+    }));
+    const bikes = BIKE_LANES.map((b) => ({
+      markerType: 'bike', name: b.name, length: b.length, description: 'Ciclovía confinada CDMX', icon: '🚲', lat: b.points[0][0], lon: b.points[0][1], ...geoToWorld(b.points[0][0], b.points[0][1]), depthY: 0.2,
+    }));
+    const nat = [
+      ...FORESTS.map((f) => ({ markerType: 'nature', kind: 'forest', name: f.name, subtitle: f.type, area: f.area, description: f.desc, lat: f.lat, lon: f.lon, icon: f.hill ? '⛰️' : '🌲' })),
+      ...PARKS.map((p) => ({ markerType: 'nature', kind: 'park', name: p.name, subtitle: 'Parque urbano', description: p.desc, lat: p.lat, lon: p.lon, icon: '🌳' })),
+      ...LAKES.map((l) => ({ markerType: 'nature', kind: 'lake', name: l.name, subtitle: 'Cuerpo de agua', description: l.desc, lat: l.poly[0][0], lon: l.poly[0][1], icon: '🌊' })),
+    ].map((n) => ({ ...n, ...geoToWorld(n.lat, n.lon), depthY: 0 }));
+    const tr = TRANSIT_LINES.flatMap((tl) => {
+      const sys = TRANSIT_SYSTEMS[tl.system];
+      return tl.stations.map(([name, lat, lon]) => ({
+        markerType: 'transit', name, system: sys.name, systemShort: sys.short, systemColor: sys.color, lineName: tl.name, route: tl.route,
+        description: sys.desc, lat, lon, ...geoToWorld(lat, lon), depthY: tl.height,
+        icon: tl.system === 'cablebus' ? '🚡' : tl.system === 'metrobus' ? '🚌' : tl.system === 'trolebus' ? '🚎' : '🚆',
+      }));
+    });
+    return [...st, ...mon, ...arch, ...dr, ...ants, ...bikes, ...nat, ...tr];
+  }, []);
+
+  const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const results = useMemo(() => {
+    const q = norm(query.trim());
+    if (!q) return [];
+    return searchable.filter((i) => norm(i.name).includes(q)).slice(0, 10);
+  }, [query, searchable]);
+
+  const focus = (m) => {
+    setSelected(m);
+    setFocusMarker({ marker: m, ts: Date.now() });
+    setQuery('');
+    searchRef.current?.blur();
+  };
+
+  const currentEra = HISTORICAL_ERAS[eraIndex];
+
+  return (
+    <div style={{ position: 'relative', width: '100vw', height: '100vh' }}>
+      <MetroScene3D
+        eraIndex={eraIndex}
+        cityOpacity={cityOpacity}
+        glow={glow}
+        visibleLines={visibleLines}
+        visibleSystems={visibleSystems}
+        showCity={show.city}
+        showBuildings={show.buildings}
+        showMonuments={show.monuments}
+        showNature={show.nature}
+        showTopography={show.topography}
+        showHistory={show.history}
+        showMetro={show.metro}
+        showLake={show.lake}
+        showDrainage={show.drainage}
+        showArchaeology={show.archaeology}
+        showTrains={show.trains}
+        showBikes={show.bikes}
+        showAntennas={show.antennas}
+        showSeismic={show.seismic}
+        showPower={show.power}
+        showEcobici={show.ecobici}
+        showCdmxBorder={show.cdmxBorder}
+        showAlcaldias={show.alcaldias}
+        showSenorios={show.senorios}
+        ecobiciStations={ecobiciStations}
+        timeScale={timeScale}
+        simJump={simJump}
+        onSimTick={setSim}
+        onCompassAngle={setCompassAngle}
+        cameraMode={cameraMode}
+        cameraPreset={cameraPreset}
+        focusMarker={focusMarker}
+        onSelectMarker={handleSelectMarker}
+        onHoverMarker={setHovered}
+      />
+      <div className="vignette" />
+
+      {/* ---------------- TOP BAR ---------------- */}
+      <div className="topbar">
+        <div className="brand glass">
+          <img
+            src="./extasis-logo.png"
+            alt="Extasis Records"
+            style={{ width: 38, height: 38, borderRadius: 10, objectFit: 'cover', border: '1px solid rgba(255,255,255,0.2)' }}
+          />
+          <div>
+            <h1>Atlas 3D CDMX</h1>
+            <p>by Extasis Records · 1325 – Hoy</p>
+          </div>
+        </div>
+
+        <div className="search">
+          <Search size={15} className="icon" />
+          <input ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar estación, monumento, ciclovía, antena, mamut…" />
+          {!query && <kbd>/</kbd>}
+          {results.length > 0 && (
+            <div className="results glass">
+              {results.map((r, i) => {
+                const ic = getStationIconClass(r);
+                return (
+                  <button key={i} className="result" onClick={() => focus(r)}>
+                    {ic ? (
+                      <em className={ic} style={{ fontStyle: 'normal', fontSize: 18, color: r.lines?.[0]?.color || '#38bdf8' }} />
+                    ) : (
+                      <span style={{ fontSize: 16 }}>{r.icon || '📍'}</span>
+                    )}
+                    {r.name}
+                    <small>{r.markerType}</small>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="toolbar glass">
+          {[
+            ['north', 'Norte'],
+            ['isometric', 'Iso'],
+            ['underground', 'Subsuelo'],
+            ['centro', 'Centro'],
+            ['top', 'Cenital'],
+          ].map(([id, label]) => (
+            <button key={id} className={`tbtn ${cameraPreset.name === id ? 'on' : ''}`} onClick={() => setCameraPreset({ name: id, ts: Date.now() })}>
+              {id === 'north' && <Compass size={13} />}
+              {label}
+            </button>
+          ))}
+          <div className="sep" />
+          <button className="tbtn on" onClick={() => setCameraMode((m) => (m === 'ortho' ? 'persp' : 'ortho'))}>
+            <Camera size={13} />
+            {cameraMode === 'ortho' ? 'Orto' : '3D'}
+          </button>
+          <button className="tbtn" onClick={handleReset} title="Restablecer vista y capas">
+            <RotateCcw size={13} />
+            Reset
+          </button>
+          <div className="sep" />
+          <button
+            className={`tbtn ${synthOn ? 'on' : ''}`}
+            onClick={toggleSynth}
+            title="Activar/desactivar Modo Synth CDMX"
+            style={synthOn ? { background: 'rgba(240, 78, 152, 0.25)', borderColor: '#f04e98', color: '#fff' } : undefined}
+          >
+            <Music size={13} />
+            Synth
+          </button>
+          <button className={`tbtn ${docsOpen ? 'on' : ''}`} onClick={() => setDocsOpen((o) => !o)} title="Documentación, mapas y fuentes">
+            <BookOpen size={13} />
+            Docs
+          </button>
+        </div>
+      </div>
+
+      {/* ---------------- SIDE PANEL ---------------- */}
+      <aside className="panel glass">
+        <div className="tabs">
+          {[
+            ['capas', 'Capas', <Layers size={15} key="i" />],
+            ['red', 'Movilidad', <Train size={15} key="i" />],
+            ['vivo', 'En Vivo', <Radio size={15} key="i" />],
+            ['vista', 'Vista', <Eye size={15} key="i" />],
+          ].map(([id, label, icon]) => (
+            <button key={id} className={`tab ${tab === id ? 'on' : ''}`} onClick={() => setTab(id)}>
+              {icon}
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div className="panel-body">
+          {tab === 'capas' && (
+            <>
+              <div>
+                <div className="section-title">Superficie y Ciudad</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <Toggle on={show.city} onClick={() => toggle('city')} icon="🗺️" title="Suelo urbano" sub="Traza base de la CDMX" color="#94a3b8" />
+                  <Toggle on={show.buildings} onClick={() => toggle('buildings')} icon={<Box size={14} />} title="Edificios" sub="1,350 bloques urbanos" color="#a78bfa" />
+                  <Toggle on={show.monuments} onClick={() => toggle('monuments')} icon={<Landmark size={14} />} title="Monumentos e Hitos" sub="Zócalo, Ángel, Torres, Estadios" color="#fbbf24" />
+                  <Toggle on={show.nature} onClick={() => toggle('nature')} icon="🌲" title="Bosques, Parques y Lagos" sub="Chapultepec, Xochimilco, ríos" color="#22c55e" />
+                  <Toggle on={show.topography} onClick={() => toggle('topography')} icon={<Mountain size={14} />} title="Capa Topográfica (3D)" sub="Curvas de nivel de la Cuenca" color="#34d399" />
+                  <Toggle on={show.history} onClick={() => toggle('history')} icon={<History size={14} />} title="Mapas Históricos (1325–Hoy)" sub="Lago antiguo y calzadas" color="#3b82f6" />
+                </div>
+              </div>
+
+              <div>
+                <div className="section-title">Infraestructura y Territorio</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <Toggle on={show.bikes} onClick={() => toggle('bikes')} icon={<Bike size={14} />} title="Ciclovías" sub="Reforma, Insurgentes, Eje 7…" color="#84cc16" />
+                  <Toggle on={show.antennas} onClick={() => toggle('antennas')} icon="📡" title="Antenas y Telecom" sub="Chiquihuite, WTC, Ajusco" color="#ef4444" />
+                  <Toggle on={show.power} onClick={() => toggle('power')} icon={<Zap size={14} />} title="Red Eléctrica (400 kV)" sub="Anillo de alta tensión" color="#facc15" />
+                  <Toggle on={show.seismic} onClick={() => toggle('seismic')} icon={<Activity size={14} />} title="Zonificación Sísmica" sub="Zona III Lago · Zona II Transición" color="#f97316" />
+                </div>
+              </div>
+
+              <div>
+                <div className="section-title">Límites Políticos y Señoríos</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <Toggle on={show.cdmxBorder} onClick={() => toggle('cdmxBorder')} icon="🚩" title="Límite de la CDMX" sub="Perímetro de la Ciudad de México" color="#f43f5e" />
+                  <Toggle on={show.alcaldias} onClick={() => toggle('alcaldias')} icon="🗺️" title="Alcaldías (16)" sub="Delimitación y nombres" color="#a78bfa" />
+                  <Toggle on={show.senorios} onClick={() => toggle('senorios')} icon="🪶" title="Señoríos Prehispánicos" sub="Tenochtitlan, Tlacopan, Coyoacán…" color="#f59e0b" />
+                </div>
+              </div>
+
+              <div>
+                <div className="section-title">Subsuelo e Historia</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <Toggle on={show.archaeology} onClick={() => toggle('archaeology')} icon="🏺" title="Hallazgos INAH" sub="Ehécatl, Mamut, Templo Mayor" color="#f59e0b" />
+                  <Toggle on={show.lake} onClick={() => toggle('lake')} icon="〰️" title="Ríos entubados" sub="Viaducto, Churubusco, Consulado" color="#3b82f6" />
+                  <Toggle on={show.drainage} onClick={() => toggle('drainage')} icon="💧" title="Drenaje Profundo" sub="TEO · TEC · Interceptores" color="#06b6d4" />
+                </div>
+              </div>
+            </>
+          )}
+
+          {tab === 'red' && (
+            <>
+              <div>
+                <div className="section-title">Sistemas de Transporte (Independientes)</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <Toggle
+                    on={show.metro}
+                    onClick={() => toggle('metro')}
+                    icon={<SystemLogo system="metro" size={22} fallbackText="M" color="#f04e98" />}
+                    title="Metro CDMX"
+                    sub="12 líneas · 195 estaciones"
+                    color="#f04e98"
+                  />
+                  {Object.entries(TRANSIT_SYSTEMS).map(([k, s]) => (
+                    <Toggle
+                      key={k}
+                      on={!!visibleSystems[k]}
+                      onClick={() => setVisibleSystems((prev) => ({ ...prev, [k]: !prev[k] }))}
+                      icon={<SystemLogo system={k} size={22} fallbackText={s.short} color={s.color} />}
+                      title={s.name}
+                      sub={`${TRANSIT_LINES.filter((t) => t.system === k).length} rutas`}
+                      color={s.color}
+                    />
+                  ))}
+                </div>
+              </div>
+              <div>
+                <div className="section-title">
+                  Líneas del Metro (12)
+                  <span>
+                    <button onClick={() => setVisibleLines(Object.fromEntries(METRO_LINES.map((l) => [l.id, true])))}>TODAS</button>
+                    {' · '}
+                    <button onClick={() => setVisibleLines(Object.fromEntries(METRO_LINES.map((l) => [l.id, false])))}>NINGUNA</button>
+                  </span>
+                </div>
+                <div className="lines-grid">
+                  {METRO_LINES.map((l) => (
+                    <button key={l.id} title={`${l.name}: ${l.route}`} className={`line-chip ${visibleLines[l.id] ? '' : 'off'}`} style={{ '--c': l.color }} onClick={() => setVisibleLines((v) => ({ ...v, [l.id]: !v[l.id] }))}>
+                      {l.id}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+
+          {tab === 'vivo' && (
+            <>
+              <div className="note">
+                <b>Clima y Aire en Vivo (CDMX):</b>
+                {liveWeather ? (
+                  <div style={{ marginTop: 6, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                    <span>🌡️ <b>{liveWeather.temp}°C</b></span>
+                    <span>💨 <b>{liveWeather.wind} km/h</b></span>
+                    <span>🌫️ PM2.5: <b>{liveWeather.pm25}</b></span>
+                    <span><Wind size={11} /> AQI: <b>{liveWeather.aqi}</b></span>
+                  </div>
+                ) : (
+                  <span> Conectando con Open-Meteo…</span>
+                )}
+              </div>
+
+              <div>
+                <div className="section-title">Ecobici en Tiempo Real (GBFS)</div>
+                <button
+                  onClick={ecobiciStatus === 'ready' ? () => toggle('ecobici') : loadEcobici}
+                  className={`toggle ${show.ecobici ? 'on' : ''}`}
+                  style={{ '--c': '#10b981' }}
+                >
+                  <span className="ic" style={{ background: '#10b98122', color: '#10b981' }}>🚲</span>
+                  <span className="txt">
+                    <b>{ecobiciStatus === 'loading' ? 'Cargando GBFS…' : ecobiciStatus === 'ready' ? `Ecobici (${ecobiciStations.length} est.)` : 'Conectar Ecobici en vivo'}</b>
+                    <small>{ecobiciStatus === 'error' ? 'Error de red/CORS' : 'Bicis y anclajes en tiempo real'}</small>
+                  </span>
+                  <span className="switch" />
+                </button>
+              </div>
+
+              <div>
+                <div className="section-title">Simulación de Trenes Metro</div>
+                <Toggle on={show.trains} onClick={() => toggle('trains')} icon="🚇" title="Trenes en circulación" sub={`${sim.trains} trenes (horario teórico)`} color="#4ade80" />
+                <div className="seg" style={{ marginTop: 8 }}>
+                  {[1, 10, 30, 60].map((v) => (
+                    <button key={v} className={timeScale === v ? 'on' : ''} onClick={() => setTimeScale(v)}>×{v}</button>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+
+          {tab === 'vista' && (
+            <>
+              <Slider label="Opacidad de la ciudad (Rayos X)" value={cityOpacity} onChange={setCityOpacity} />
+              <Slider label="Brillo / neón" value={glow} onChange={setGlow} />
+              <div className="note">
+                <b>Tip:</b> Haz clic en la <b>brújula</b> (abajo a la derecha) en cualquier momento para centrar y alinear el mapa hacia el <b>Norte</b>.
+              </div>
+            </>
+          )}
+        </div>
+      </aside>
+
+      {/* ---------------- SYNTH CDMX FLOATING PANEL (OPTIONAL) ---------------- */}
+      {synthOn && (
+        <div
+          className="glass"
+          style={{
+            position: 'absolute',
+            bottom: 14,
+            left: 14,
+            width: 288,
+            padding: 14,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 10,
+            borderColor: 'rgba(240, 78, 152, 0.45)',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: '#f472b6', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Music size={14} /> Synth CDMX · Extasis
+            </span>
+            <button onClick={toggleSynth} style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer' }}>
+              <X size={14} />
+            </button>
+          </div>
+          <div className="seg">
+            {Object.entries(SYNTH_SCALES).map(([k, s]) => (
+              <button
+                key={k}
+                className={synthScale === k ? 'on' : ''}
+                onClick={() => {
+                  setSynthScale(k);
+                  metroSynth.setScale(k);
+                }}
+              >
+                {s.name.split(' ')[0]}
+              </button>
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button
+              className={`tbtn ${synthAuto ? 'on' : ''}`}
+              style={{ flex: 1, justifyContent: 'center', border: '1px solid var(--line)' }}
+              onClick={() => {
+                const n = !synthAuto;
+                setSynthAuto(n);
+                metroSynth.setAutoGen(n);
+              }}
+            >
+              Autogenerativo {synthAuto ? 'ON' : 'OFF'}
+            </button>
+            <button
+              className={`tbtn ${synthDrone ? 'on' : ''}`}
+              style={{ flex: 1, justifyContent: 'center', border: '1px solid var(--line)' }}
+              onClick={() => {
+                const n = !synthDrone;
+                setSynthDrone(n);
+                metroSynth.setDrone(n);
+              }}
+            >
+              Drone TEO {synthDrone ? 'ON' : 'OFF'}
+            </button>
+          </div>
+          <Slider label="Volumen" value={synthVol} onChange={(v) => { setSynthVol(v); metroSynth.setVolume(v / 100); }} />
+          <Slider label="Espacio / Delay" value={synthSpace} onChange={(v) => { setSynthSpace(v); metroSynth.setSpace(v / 100); }} />
+        </div>
+      )}
+
+      {/* ---------------- DOCUMENTACIÓN Y FUENTES MODAL ---------------- */}
+      {docsOpen && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(5, 8, 16, 0.72)',
+            backdropFilter: 'blur(8px)',
+            zIndex: 100,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 20,
+          }}
+          onClick={() => setDocsOpen(false)}
+        >
+          <div
+            className="glass"
+            style={{ width: '100%', maxWidth: 680, maxHeight: '84vh', overflowY: 'auto', padding: 24 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+              <div>
+                <h2 style={{ fontSize: 20 }}>Anexo Documental · Atlas 3D CDMX</h2>
+                <p style={{ fontSize: 12, color: '#94a3b8' }}>Mapas históricos, iconografía oficial (LGACDMX) y fuentes abiertas</p>
+              </div>
+              <button className="card-close" style={{ position: 'static' }} onClick={() => setDocsOpen(false)}>
+                <X size={16} />
+              </button>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+              {DOCS_SECTIONS.map((sec) => (
+                <div key={sec.title}>
+                  <div className="section-title">{sec.title}</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {sec.items.map((it) => (
+                      <a
+                        key={it.name}
+                        href={it.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{
+                          display: 'block',
+                          padding: '10px 12px',
+                          borderRadius: 10,
+                          background: 'rgba(255,255,255,0.04)',
+                          border: '1px solid var(--line)',
+                          color: '#f8fafc',
+                          textDecoration: 'none',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 600, fontSize: 13 }}>
+                          <span>{it.name}</span>
+                          <ExternalLink size={13} color="#38bdf8" />
+                        </div>
+                        <p style={{ fontSize: 11.5, color: '#94a3b8', marginTop: 3 }}>{it.desc}</p>
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ---------------- INFO CARD ---------------- */}
+      {selected && <InfoCard m={selected} onClose={() => setSelected(null)} />}
+
+      {/* ---------------- HISTORICAL TIMELINE ("CEBOLLA EN EL TIEMPO") ---------------- */}
+      {show.history && (
+        <div
+          className="glass"
+          style={{
+            position: 'absolute',
+            bottom: 14,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            padding: '10px 16px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+            minWidth: 460,
+            maxWidth: '58vw',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: '#fbbf24' }}>{currentEra.title}</span>
+            <span style={{ fontSize: 11, color: '#94a3b8' }}>{fmtTime(sim.time)} · {sim.trains} trenes</span>
+          </div>
+          <p style={{ fontSize: 11, color: '#cbd5e1', lineHeight: 1.35 }}>{currentEra.summary}</p>
+          <div className="seg">
+            {HISTORICAL_ERAS.map((e, idx) => (
+              <button key={e.year} className={eraIndex === idx ? 'on' : ''} onClick={() => setEraIndex(idx)}>
+                {e.year === 2026 ? 'Hoy' : e.year}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ---------------- INTERACTIVE COMPASS (BRÚJULA / NORTE) ---------------- */}
+      <button
+        onClick={() => setCameraPreset({ name: 'north', ts: Date.now() })}
+        title="Centrar vista al Norte"
+        className="glass"
+        style={{
+          position: 'absolute',
+          right: 16,
+          bottom: 16,
+          width: 68,
+          height: 68,
+          borderRadius: '50%',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          cursor: 'pointer',
+          color: '#f8fafc',
+        }}
+      >
+        <div
+          style={{
+            transform: `rotate(${-compassAngle}deg)`,
+            transition: 'transform 0.1s linear',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+          }}
+        >
+          <span style={{ fontSize: 11, fontWeight: 800, color: '#ef4444', lineHeight: 1 }}>N</span>
+          <div style={{ width: 0, height: 0, borderLeft: '5px solid transparent', borderRight: '5px solid transparent', borderBottom: '12px solid #ef4444', marginTop: 2 }} />
+          <div style={{ width: 0, height: 0, borderLeft: '5px solid transparent', borderRight: '5px solid transparent', borderTop: '12px solid #64748b' }} />
+        </div>
+      </button>
+
+      {/* ---------------- HOVER TOOLTIP ---------------- */}
+      {hovered && (() => {
+        const ic = getStationIconClass(hovered.marker);
+        return (
+          <div className="tooltip" style={{ left: hovered.x + 16, top: hovered.y - 14 }}>
+            {ic ? (
+              <em className={ic} style={{ fontStyle: 'normal', fontSize: 18, color: hovered.marker.lines?.[0]?.color || '#38bdf8' }} />
+            ) : (
+              <span>{hovered.marker.icon || '📍'}</span>
+            )}
+            {hovered.marker.markerType === 'train'
+              ? `${hovered.marker.lineName} → ${hovered.marker.direction}`
+              : hovered.marker.name}
+            {hovered.marker.markerType === 'ecobici' && <small>{hovered.marker.bikes} bicis</small>}
+          </div>
+        );
+      })()}
+    </div>
+  );
+}
+
+function InfoCard({ m, onClose }) {
+  const color =
+    m.markerType === 'station' ? m.lines[0].color
+      : m.markerType === 'archaeology' ? '#f59e0b'
+        : m.markerType === 'drainage' ? '#22d3ee'
+          : m.markerType === 'transit' ? m.systemColor
+            : m.markerType === 'monument' ? '#fbbf24'
+              : m.markerType === 'bike' ? '#84cc16'
+                : m.markerType === 'antenna' ? '#ef4444'
+                  : m.markerType === 'power' ? '#facc15'
+                    : m.markerType === 'ecobici' ? '#10b981'
+                      : m.markerType === 'train' ? m.color : '#38bdf8';
+
+  return (
+    <div className="card glass" style={{ '--c': color }}>
+      <div className="card-hero">
+        <OfficialStationBadge marker={m} size={64} />
+        <div style={{ minWidth: 0 }}>
+          <div className="kicker">{m.markerType.toUpperCase()}</div>
+          <h2>{m.name}</h2>
+        </div>
+        <button className="card-close" onClick={onClose}><X size={15} /></button>
+      </div>
+
+      <div className="card-body">
+        {m.markerType === 'station' && (
+          <>
+            <div className="stats">
+              <div className="stat"><small>Tipo</small><b>{LEVEL_LABELS[m.primaryLevel]}</b></div>
+              <div className="stat"><small>Inauguración</small><b>{Math.min(...m.lines.map((l) => +l.opened))}</b></div>
+            </div>
+            {m.meaning && <p className="desc"><b>Pictograma:</b> {m.meaning}</p>}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {m.lines.map((l) => (
+                <div className="line-tag" key={l.id}>
+                  <span className="dot" style={{ background: l.color }}>{l.id}</span>
+                  {l.name}
+                  <small>{LEVEL_LABELS[l.level]}</small>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
+        {m.markerType === 'ecobici' && (
+          <div className="stats">
+            <div className="stat"><small>Bicis disponibles</small><b style={{ color: '#10b981' }}>{m.bikes}</b></div>
+            <div className="stat"><small>Anclajes libres</small><b>{m.docks}</b></div>
+          </div>
+        )}
+
+        {m.year && <div className="stat"><small>Año / Época</small><b>{m.year}</b></div>}
+        {m.elevation && <div className="stat"><small>Altura / Elevación</small><b>{m.elevation}</b></div>}
+        {m.length && <div className="stat"><small>Extensión</small><b>{m.length}</b></div>}
+        {m.depthLabel && <div className="stat"><small>Profundidad</small><b>{m.depthLabel}</b></div>}
+        {m.description && <p className="desc">{m.description}</p>}
+        {m.lat ? <div className="coords">{m.lat.toFixed(4)}° N · {Math.abs(m.lon).toFixed(4)}° O</div> : null}
+      </div>
+    </div>
+  );
+}
