@@ -25,7 +25,15 @@ import {
   SEISMIC_ZONES,
   POWER_GRID,
 } from '../data/historyLayersData.js';
-import { TOPOGRAPHIC_MASSIFS } from '../data/topographyData.js';
+import {
+  BASE_ELEVATION_M,
+  TOPOGRAPHIC_PEAKS,
+  getElevationMeters,
+  XITLE_LAVA_FLOW,
+  SUBSIDENCE_ZONES,
+  CULTURE_MARKETS,
+} from '../data/topographyData.js';
+import { MAP_CENTER, MAP_SCALE } from '../data/metroData.js';
 import { CDMX_PERIMETER, ALCALDIAS_DATA, SENORIOS_BOUNDARIES } from '../data/boundariesData.js';
 
 const KM_PER_UNIT = 111.2 / 360;
@@ -630,29 +638,140 @@ export default function MetroScene3D(props) {
       senoriosGroup.add(lbl);
     });
 
-    // ======================================================== TOPOGRAPHY (3D VECTOR CONTOURS)
+    // ======================================================== DETAILED 3D TOPOGRAPHY (CONTINUOUS DEM MESH + VOLCANOES)
     const topoGroup = new THREE.Group();
     scene.add(topoGroup);
-    TOPOGRAPHIC_MASSIFS.forEach((mf) => {
-      const { x, z } = geoToWorld(mf.lat, mf.lon);
-      for (let lvl = 1; lvl <= mf.levels; lvl++) {
-        const frac = 1 - (lvl - 1) / mf.levels;
-        const y = (lvl / mf.levels) * mf.maxY;
-        const pts = [];
-        const segs = 40;
-        for (let i = 0; i < segs; i++) {
-          const ang = (i / segs) * Math.PI * 2;
-          const wobble = 1 + 0.08 * Math.sin(ang * 3 + lvl) + 0.05 * Math.cos(ang * 5);
-          pts.push(new THREE.Vector3(x + Math.cos(ang) * mf.rx * frac * wobble, y, z + Math.sin(ang) * mf.rz * frac * wobble));
-        }
-        const color = lvl === mf.levels ? '#fbbf24' : lvl > mf.levels / 2 ? '#34d399' : '#0ea5e9';
-        const loop = new THREE.LineLoop(
-          new THREE.BufferGeometry().setFromPoints(pts),
-          new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.45 + (lvl / mf.levels) * 0.4 })
-        );
-        topoGroup.add(loop);
-      }
+
+    const tSegs = 88;
+    const tGeo = new THREE.PlaneGeometry(SLAB, SLAB, tSegs, tSegs);
+    tGeo.rotateX(-Math.PI / 2);
+    const posAttr = tGeo.attributes.position;
+    const colorsAttr = new Float32Array(posAttr.count * 3);
+    const cosLat = Math.cos((MAP_CENTER.lat * Math.PI) / 180);
+    const tmpCol = new THREE.Color();
+
+    for (let i = 0; i < posAttr.count; i++) {
+      const wx = posAttr.getX(i);
+      const wz = posAttr.getZ(i);
+      const lon = MAP_CENTER.lon + wx / (cosLat * MAP_SCALE);
+      const lat = MAP_CENTER.lat - wz / MAP_SCALE;
+      const elevM = getElevationMeters(lat, lon);
+      const relM = Math.max(0, elevM - BASE_ELEVATION_M);
+      const wy = (relM / 1700) * 6.5; // Base 1x height
+      posAttr.setY(i, wy + 0.05);
+
+      // Hypsometric color gradient: valley slate-blue -> emerald -> amber -> snow peak
+      const t = Math.min(1, relM / 1500);
+      if (t < 0.12) tmpCol.set('#0f2942').lerp(new THREE.Color('#134e4a'), t / 0.12);
+      else if (t < 0.45) tmpCol.set('#134e4a').lerp(new THREE.Color('#15803d'), (t - 0.12) / 0.33);
+      else if (t < 0.78) tmpCol.set('#15803d').lerp(new THREE.Color('#d97706'), (t - 0.45) / 0.33);
+      else tmpCol.set('#d97706').lerp(new THREE.Color('#f8fafc'), (t - 0.78) / 0.22);
+
+      colorsAttr[i * 3] = tmpCol.r;
+      colorsAttr[i * 3 + 1] = tmpCol.g;
+      colorsAttr[i * 3 + 2] = tmpCol.b;
+    }
+    tGeo.setAttribute('color', new THREE.BufferAttribute(colorsAttr, 3));
+    tGeo.computeVertexNormals();
+
+    const topoMesh = new THREE.Mesh(
+      tGeo,
+      new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.85,
+        metalness: 0.05,
+        transparent: true,
+        opacity: 0.58,
+        side: THREE.DoubleSide,
+      })
+    );
+    topoGroup.add(topoMesh);
+
+    const topoWire = new THREE.Mesh(
+      tGeo,
+      new THREE.MeshBasicMaterial({ color: '#38bdf8', wireframe: true, transparent: true, opacity: 0.16 })
+    );
+    topoWire.position.y = 0.03;
+    topoGroup.add(topoWire);
+
+    // Peak labels
+    TOPOGRAPHIC_PEAKS.slice(0, 6).forEach((pk) => {
+      const { x, z } = geoToWorld(pk.lat, pk.lon);
+      const y = ((pk.elevM - BASE_ELEVATION_M) / 1700) * 6.5 + 1.2;
+      const lbl = makeLabelSprite(`${pk.name.split('(')[0].trim()} · ${pk.peak}`, '#fde68a', 'rgba(10,16,30,0.82)');
+      lbl.scale.multiplyScalar(0.54);
+      lbl.position.set(x, y, z);
+      topoGroup.add(lbl);
     });
+
+    // Distant Horizon Volcanoes: Popocatépetl (5,426 m) & Iztaccíhuatl (5,230 m) to the SE
+    const popoMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.7, transparent: true, opacity: 0.45 });
+    const popo = new THREE.Mesh(new THREE.ConeGeometry(12, 16, 8), popoMat);
+    popo.position.set(SLAB * 0.58, 8, SLAB * 0.52);
+    topoGroup.add(popo);
+    const izta = new THREE.Mesh(new THREE.ConeGeometry(10, 13.5, 7), popoMat);
+    izta.scale.set(1.5, 1, 0.8);
+    izta.position.set(SLAB * 0.62, 6.75, SLAB * 0.34);
+    topoGroup.add(izta);
+    const popoLbl = makeLabelSprite('Popocatépetl (5,426 m) · Iztaccíhuatl', '#e2e8f0', 'rgba(10,16,30,0.72)');
+    popoLbl.scale.multiplyScalar(0.65);
+    popoLbl.position.set(SLAB * 0.58, 17.5, SLAB * 0.44);
+    topoGroup.add(popoLbl);
+
+    // ======================================================== XITLE LAVA FLOW (~250 AD)
+    const xitleGroup = new THREE.Group();
+    scene.add(xitleGroup);
+    const xShape = new THREE.Shape();
+    XITLE_LAVA_FLOW.poly.forEach(([la, lo], i) => {
+      const { x, z } = geoToWorld(la, lo);
+      if (i === 0) xShape.moveTo(x, -z);
+      else xShape.lineTo(x, -z);
+    });
+    const xMesh = new THREE.Mesh(
+      new THREE.ShapeGeometry(xShape),
+      new THREE.MeshStandardMaterial({ color: '#ea580c', emissive: '#9a3412', emissiveIntensity: 0.55, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
+    );
+    xMesh.rotation.x = -Math.PI / 2;
+    xMesh.position.y = 0.16;
+    const x0 = geoToWorld(19.30, -99.19);
+    xMesh.userData.marker = { markerType: 'nature', kind: 'volcano', name: XITLE_LAVA_FLOW.name, subtitle: 'Geología · Pedregal de San Ángel', description: XITLE_LAVA_FLOW.desc, lat: 19.30, lon: -99.19, x: x0.x, z: x0.z, depthY: 0.2, icon: '🌋' };
+    xitleGroup.add(xMesh);
+    natureHits.push(xMesh);
+
+    // ======================================================== SUBSIDENCE (HUNDIMIENTOS)
+    const subsidenceGroup = new THREE.Group();
+    scene.add(subsidenceGroup);
+    SUBSIDENCE_ZONES.forEach((sz) => {
+      const { x, z } = geoToWorld(sz.lat, sz.lon);
+      const cyl = new THREE.Mesh(
+        new THREE.CylinderGeometry(sz.rx, sz.rx, 0.14, 28),
+        new THREE.MeshBasicMaterial({ color: sz.color, transparent: true, opacity: 0.28 })
+      );
+      cyl.scale.set(1, 1, sz.rz / sz.rx);
+      cyl.position.set(x, 0.2, z);
+      cyl.userData.marker = { markerType: 'subsidence', name: sz.name, rate: sz.rate, description: sz.desc, lat: sz.lat, lon: sz.lon, x, z, depthY: 0.2, icon: '⬇️' };
+      subsidenceGroup.add(cyl);
+      natureHits.push(cyl);
+    });
+
+    // ======================================================== CULTURE & MARKETS
+    const cultureGroup = new THREE.Group();
+    scene.add(cultureGroup);
+    CULTURE_MARKETS.forEach((cm) => {
+      const { x, z } = geoToWorld(cm.lat, cm.lon);
+      const m = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.62, 0),
+        new THREE.MeshStandardMaterial({ color: '#ec4899', emissive: '#db2777', emissiveIntensity: 0.75, roughness: 0.25 })
+      );
+      m.position.set(x, 1.35, z);
+      m.userData.marker = { markerType: 'culture', name: cm.name, subtitle: cm.kind, description: cm.desc, icon: cm.icon, lat: cm.lat, lon: cm.lon, x, z, depthY: 1.35 };
+      cultureGroup.add(m);
+      interactables.push(m);
+    });
+
+    // ======================================================== 3D METRO ROUTE HIGHLIGHTER
+    const routeGroup = new THREE.Group();
+    scene.add(routeGroup);
 
     // ======================================================== OTHER TRANSIT
     const transitGroup = new THREE.Group();
@@ -959,6 +1078,17 @@ export default function MetroScene3D(props) {
         flyGoal = new THREE.Vector3(m.x, m.depthY ?? -1.5, m.z);
         if (cam.isOrthographicCamera && cam.zoom < 2.2) presetAnim = { zoom: 2.4 };
       },
+      updateRoute(routeStations) {
+        while (routeGroup.children.length) routeGroup.remove(routeGroup.children[0]);
+        if (!routeStations || routeStations.length < 2) return;
+        const pts = routeStations.map((st) => toV(st.lat, st.lon, (LEVEL_DEPTHS[st.primaryLevel] ?? -2.2) + 0.55));
+        const curve = new THREE.CatmullRomCurve3(pts);
+        const tube = new THREE.Mesh(
+          new THREE.TubeGeometry(curve, pts.length * 10, 0.42, 10, false),
+          new THREE.MeshBasicMaterial({ color: '#ffffff' })
+        );
+        routeGroup.add(tube);
+      },
       updateEcobici(list) {
         if (ecobiciInst) {
           ecobiciGroup.remove(ecobiciInst);
@@ -1072,9 +1202,20 @@ export default function MetroScene3D(props) {
       });
       natureGroup.visible = S.showNature;
       topoGroup.visible = S.showTopography;
+      topoGroup.scale.y = S.topoExaggeration || 1.5;
+      xitleGroup.visible = !!S.showXitle;
+      subsidenceGroup.visible = !!S.showSubsidence;
+      cultureGroup.visible = !!S.showCulture;
       cdmxBorderGroup.visible = !!S.showCdmxBorder;
       alcaldiasGroup.visible = !!S.showAlcaldias;
       senoriosGroup.visible = !!S.showSenorios;
+
+      // Day / Night Museum Mode
+      const targetBg = S.lightMode ? '#dbe4f0' : '#070b14';
+      if (scene.background.getHexString() !== targetBg.slice(1)) {
+        scene.background.set(targetBg);
+        scene.fog.color.set(targetBg);
+      }
       Object.entries(transitSystemGroups).forEach(([sysKey, grp]) => {
         grp.visible = !!S.visibleSystems?.[sysKey];
       });
@@ -1233,6 +1374,7 @@ export default function MetroScene3D(props) {
   useEffect(() => { if (props.cameraPreset?.name) apiRef.current?.preset(props.cameraPreset.name); }, [props.cameraPreset]);
   useEffect(() => { if (props.focusMarker?.marker) apiRef.current?.fly(props.focusMarker.marker); }, [props.focusMarker]);
   useEffect(() => { apiRef.current?.updateEcobici(props.ecobiciStations); }, [props.ecobiciStations]);
+  useEffect(() => { apiRef.current?.updateRoute(props.activeRoute); }, [props.activeRoute]);
 
   return <div ref={mountRef} style={{ position: 'absolute', inset: 0 }} />;
 }

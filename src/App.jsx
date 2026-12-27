@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
 import {
-  Layers, Search, X, Compass, Camera, Train, Radio, Eye, Box, Landmark, Bike, Zap, Activity, Wind, RotateCcw, Mountain, History, Music, BookOpen, ExternalLink,
+  Layers, Search, X, Compass, Camera, Train, Radio, Eye, Box, Landmark, Bike, Zap, Activity, Wind, RotateCcw, Mountain, History, Music, BookOpen, ExternalLink, Sun, Moon, Route,
 } from 'lucide-react';
 import MetroScene3D from './components/MetroScene3D.jsx';
 import { OfficialStationBadge, SystemLogo, getStationIconClass } from './components/OfficialIcons.jsx';
@@ -92,6 +92,10 @@ export default function App() {
   const [eraIndex, setEraIndex] = useState(HISTORICAL_ERAS.length - 1); // Default: Hoy
   const [cityOpacity, setCityOpacity] = useState(88);
   const [glow, setGlow] = useState(55);
+  const [topoExaggeration, setTopoExaggeration] = useState(1.6);
+  const [lightMode, setLightMode] = useState(false);
+  const [routeFrom, setRouteFrom] = useState('');
+  const [routeTo, setRouteTo] = useState('');
   const [compassAngle, setCompassAngle] = useState(0);
 
   const DEFAULT_SHOW = {
@@ -100,6 +104,9 @@ export default function App() {
     monuments: true,
     nature: true,
     topography: true,
+    xitle: true,
+    subsidence: false,
+    culture: true,
     history: true,
     metro: true,
     lake: true,
@@ -133,6 +140,10 @@ export default function App() {
     setEraIndex(HISTORICAL_ERAS.length - 1);
     setCityOpacity(88);
     setGlow(55);
+    setTopoExaggeration(1.6);
+    setLightMode(false);
+    setRouteFrom('');
+    setRouteTo('');
     setSelected(null);
     setQuery('');
     setCameraMode('ortho');
@@ -284,6 +295,38 @@ export default function App() {
     searchRef.current?.blur();
   };
 
+  // Shortest-path BFS across all 195 Metro stations for 3D Route Highlighter
+  const stationList = useMemo(() => buildStationIndex(), []);
+  const activeRoute = useMemo(() => {
+    if (!routeFrom || !routeTo || routeFrom === routeTo) return [];
+    const adj = new Map();
+    METRO_LINES.forEach((line) => {
+      for (let i = 0; i < line.stations.length - 1; i++) {
+        const a = line.stations[i].name;
+        const b = line.stations[i + 1].name;
+        if (!adj.has(a)) adj.set(a, new Set());
+        if (!adj.has(b)) adj.set(b, new Set());
+        adj.get(a).add(b);
+        adj.get(b).add(a);
+      }
+    });
+    const queue = [[routeFrom]];
+    const visited = new Set([routeFrom]);
+    const stMap = new Map(stationList.map((s) => [s.name, s]));
+    while (queue.length) {
+      const path = queue.shift();
+      const last = path[path.length - 1];
+      if (last === routeTo) return path.map((name) => stMap.get(name)).filter(Boolean);
+      for (const next of adj.get(last) || []) {
+        if (!visited.has(next)) {
+          visited.add(next);
+          queue.push([...path, next]);
+        }
+      }
+    }
+    return [];
+  }, [routeFrom, routeTo, stationList]);
+
   const currentEra = HISTORICAL_ERAS[eraIndex];
 
   return (
@@ -299,6 +342,12 @@ export default function App() {
         showMonuments={show.monuments}
         showNature={show.nature}
         showTopography={show.topography}
+        topoExaggeration={topoExaggeration}
+        showXitle={show.xitle}
+        showSubsidence={show.subsidence}
+        showCulture={show.culture}
+        lightMode={lightMode}
+        activeRoute={activeRoute}
         showHistory={show.history}
         showMetro={show.metro}
         showLake={show.lake}
@@ -382,6 +431,10 @@ export default function App() {
             <Camera size={13} />
             {cameraMode === 'ortho' ? 'Orto' : '3D'}
           </button>
+          <button className="tbtn" onClick={() => setLightMode((m) => !m)} title="Modo Día (Museo) / Noche (Neón)">
+            {lightMode ? <Moon size={13} /> : <Sun size={13} />}
+            {lightMode ? 'Noche' : 'Día'}
+          </button>
           <button className="tbtn" onClick={handleReset} title="Restablecer vista y capas">
             <RotateCcw size={13} />
             Reset
@@ -429,7 +482,10 @@ export default function App() {
                   <Toggle on={show.buildings} onClick={() => toggle('buildings')} icon={<Box size={14} />} title="Edificios" sub="1,350 bloques urbanos" color="#a78bfa" />
                   <Toggle on={show.monuments} onClick={() => toggle('monuments')} icon={<Landmark size={14} />} title="Monumentos e Hitos" sub="Zócalo, Ángel, Torres, Estadios" color="#fbbf24" />
                   <Toggle on={show.nature} onClick={() => toggle('nature')} icon="🌲" title="Bosques, Parques y Lagos" sub="Chapultepec, Xochimilco, ríos" color="#22c55e" />
-                  <Toggle on={show.topography} onClick={() => toggle('topography')} icon={<Mountain size={14} />} title="Capa Topográfica (3D)" sub="Curvas de nivel de la Cuenca" color="#34d399" />
+                  <Toggle on={show.topography} onClick={() => toggle('topography')} icon={<Mountain size={14} />} title="Topografía 3D + Volcanes" sub="Malla DEM, Ajusco, Popo e Izta" color="#34d399" />
+                  <Toggle on={show.xitle} onClick={() => toggle('xitle')} icon="🌋" title="Derrame del Xitle (~250 d.C.)" sub="Pedregal de San Ángel / CU" color="#ea580c" />
+                  <Toggle on={show.subsidence} onClick={() => toggle('subsidence')} icon="⬇️" title="Hundimientos (Subsidencia)" sub="Hasta 40 cm/año en zona lacustre" color="#e11d48" />
+                  <Toggle on={show.culture} onClick={() => toggle('culture')} icon="🎨" title="Museos y Mercados Icónicos" sub="Antropología, Casa Azul, Merced…" color="#ec4899" />
                   <Toggle on={show.history} onClick={() => toggle('history')} icon={<History size={14} />} title="Mapas Históricos (1325–Hoy)" sub="Lago antiguo y calzadas" color="#3b82f6" />
                 </div>
               </div>
@@ -466,6 +522,35 @@ export default function App() {
 
           {tab === 'red' && (
             <>
+              <div>
+                <div className="section-title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <Route size={12} /> Ruta 3D del Metro (A → B)
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <select
+                    value={routeFrom}
+                    onChange={(e) => setRouteFrom(e.target.value)}
+                    style={{ padding: '7px 8px', borderRadius: 8, background: 'rgba(30,41,59,0.9)', color: '#f8fafc', border: '1px solid var(--line)', fontSize: 12 }}
+                  >
+                    <option value="">Origen (elige estación)…</option>
+                    {stationList.map((s) => <option key={s.name} value={s.name}>{s.name}</option>)}
+                  </select>
+                  <select
+                    value={routeTo}
+                    onChange={(e) => setRouteTo(e.target.value)}
+                    style={{ padding: '7px 8px', borderRadius: 8, background: 'rgba(30,41,59,0.9)', color: '#f8fafc', border: '1px solid var(--line)', fontSize: 12 }}
+                  >
+                    <option value="">Destino (elige estación)…</option>
+                    {stationList.map((s) => <option key={s.name} value={s.name}>{s.name}</option>)}
+                  </select>
+                  {activeRoute.length > 1 && (
+                    <div className="note" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span><b>{activeRoute.length - 1} tramos</b> · ~{Math.round((activeRoute.length - 1) * 2.4)} min</span>
+                      <button onClick={() => { setRouteFrom(''); setRouteTo(''); }} style={{ background: 'none', border: 'none', color: '#f43f5e', cursor: 'pointer', fontSize: 11, fontWeight: 700 }}>Limpiar</button>
+                    </div>
+                  )}
+                </div>
+              </div>
               <div>
                 <div className="section-title">Sistemas de Transporte (Independientes)</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -557,6 +642,7 @@ export default function App() {
           {tab === 'vista' && (
             <>
               <Slider label="Opacidad de la ciudad (Rayos X)" value={cityOpacity} onChange={setCityOpacity} />
+              <Slider label="Exageración vertical topografía" min={1} max={4} value={topoExaggeration} suffix="×" onChange={setTopoExaggeration} />
               <Slider label="Brillo / neón" value={glow} onChange={setGlow} />
               <div className="note">
                 <b>Tip:</b> Haz clic en la <b>brújula</b> (abajo a la derecha) en cualquier momento para centrar y alinear el mapa hacia el <b>Norte</b>.
