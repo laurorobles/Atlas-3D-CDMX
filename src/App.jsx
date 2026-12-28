@@ -17,6 +17,7 @@ import {
   MAJOR_AVENUES, FIBER_OPTIC_NETWORK, CHURCHES_CATHEDRALS, CEMETERIES_DATA,
 } from './data/urbanLayersData.js';
 import { AIRPORTS_DATA, BUS_TERMINALS_DATA, RAIL_LINES_DATA, GUIDED_TOURS } from './data/terminalsData.js';
+import { XOCHIMILCO_CANALS, XOCHIMILCO_EMBARCADEROS, CDMX_WATER_BODIES } from './data/waterwaysData.js';
 
 const fmtTime = (s) => {
   const h = Math.floor(s / 3600) % 24;
@@ -134,6 +135,7 @@ export default function App() {
     churches: false,
     cemeteries: false,
     terminals: true,
+    xochimilco: true,
   };
   const DEFAULT_SYSTEMS = {
     metrobus: true,
@@ -312,7 +314,12 @@ export default function App() {
       ...BUS_TERMINALS_DATA.map((b) => ({ markerType: 'terminal', name: b.name, description: b.desc, icon: b.icon, lat: b.lat, lon: b.lon, ...geoToWorld(b.lat, b.lon), depthY: 0.4 })),
       ...RAIL_LINES_DATA.flatMap((rl) => rl.stations.map(([name, lat, lon]) => ({ markerType: 'terminal', name, description: `${rl.name} (${rl.route}). ${rl.desc}`, icon: '🚄', lat, lon, ...geoToWorld(lat, lon), depthY: 1.6 }))),
     ];
-    return [...st, ...mon, ...arch, ...dr, ...ants, ...bikes, ...avs, ...fib, ...chs, ...cems, ...terms, ...nat, ...tr];
+    const wat = [
+      ...XOCHIMILCO_CANALS.map((c) => ({ markerType: 'nature', kind: 'canal', name: c.name, subtitle: 'Canal de Xochimilco', description: c.desc, icon: '🛶', lat: c.points[0][0], lon: c.points[0][1], ...geoToWorld(c.points[0][0], c.points[0][1]), depthY: 0.2 })),
+      ...XOCHIMILCO_EMBARCADEROS.map((e) => ({ markerType: 'nature', kind: 'canal', name: e.name, subtitle: 'Xochimilco', description: e.desc, icon: e.icon, lat: e.lat, lon: e.lon, ...geoToWorld(e.lat, e.lon), depthY: 0.35 })),
+      ...CDMX_WATER_BODIES.map((w) => ({ markerType: 'nature', kind: 'lake', name: w.name, subtitle: w.kind, description: w.desc, icon: w.icon, lat: w.lat, lon: w.lon, ...geoToWorld(w.lat, w.lon), depthY: 0.2 })),
+    ];
+    return [...st, ...mon, ...arch, ...dr, ...ants, ...bikes, ...avs, ...fib, ...chs, ...cems, ...terms, ...wat, ...nat, ...tr];
   }, []);
 
   const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -442,6 +449,7 @@ export default function App() {
         showChurches={show.churches}
         showCemeteries={show.cemeteries}
         showTerminals={show.terminals}
+        showXochimilco={show.xochimilco}
         selectedMarker={selected}
         ecobiciStations={ecobiciStations}
         timeScale={timeScale}
@@ -626,6 +634,7 @@ export default function App() {
                   <Toggle on={show.buildings} onClick={() => toggle('buildings')} icon={<Box size={14} />} title="Edificios" sub="1,350 bloques urbanos" color="#a78bfa" />
                   <Toggle on={show.monuments} onClick={() => toggle('monuments')} icon={<Landmark size={14} />} title="Monumentos e Hitos" sub="Zócalo, Ángel, Torres, Estadios" color="#fbbf24" />
                   <Toggle on={show.nature} onClick={() => toggle('nature')} icon="🌲" title="Bosques, Parques y Lagos" sub="Chapultepec, Xochimilco, ríos" color="#22c55e" />
+                  <Toggle on={show.xochimilco} onClick={() => toggle('xochimilco')} icon="🛶" title="Canales Xochimilco y Presas" sub="Evolución 1325–Hoy, presas y lagos" color="#0ea5e9" />
                   <Toggle on={show.topography} onClick={() => toggle('topography')} icon={<Mountain size={14} />} title="Topografía 3D + Volcanes" sub="Malla DEM, Ajusco, Popo e Izta" color="#34d399" />
                   <Toggle on={show.xitle} onClick={() => toggle('xitle')} icon="🌋" title="Derrame del Xitle (~250 d.C.)" sub="Pedregal de San Ángel / CU" color="#ea580c" />
                   <Toggle on={show.subsidence} onClick={() => toggle('subsidence')} icon="⬇️" title="Hundimientos (Subsidencia)" sub="Hasta 40 cm/año en zona lacustre" color="#e11d48" />

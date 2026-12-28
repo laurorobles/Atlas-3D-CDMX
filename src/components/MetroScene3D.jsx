@@ -44,6 +44,12 @@ import {
   COLONIAS_DATA,
 } from '../data/urbanLayersData.js';
 import { AIRPORTS_DATA, BUS_TERMINALS_DATA, RAIL_LINES_DATA } from '../data/terminalsData.js';
+import {
+  XOCHIMILCO_CANALS,
+  XOCHIMILCO_ERA_SCALES,
+  XOCHIMILCO_EMBARCADEROS,
+  CDMX_WATER_BODIES,
+} from '../data/waterwaysData.js';
 
 const KM_PER_UNIT = 111.2 / 360;
 const SLAB = 136;
@@ -935,6 +941,69 @@ export default function MetroScene3D(props) {
       }
     });
 
+    // ======================================================== XOCHIMILCO CANALS & CDMX WATER BODIES
+    const xochimilcoGroup = new THREE.Group();
+    scene.add(xochimilcoGroup);
+
+    // Dynamic Southern Lake (Xochimilco–Chalco) that shrinks across historical eras (1325 -> 2026)
+    const xochCenter = geoToWorld(19.268, -99.075);
+    const xochLakeMat = new THREE.MeshBasicMaterial({
+      color: '#0ea5e9',
+      transparent: true,
+      opacity: 0.25,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const xochLakeMesh = new THREE.Mesh(new THREE.CircleGeometry(4.8, 32), xochLakeMat);
+    xochLakeMesh.rotation.x = -Math.PI / 2;
+    xochLakeMesh.position.set(xochCenter.x, 0.14, xochCenter.z);
+    xochimilcoGroup.add(xochLakeMesh);
+
+    const canalMat = new THREE.MeshStandardMaterial({ color: '#22d3ee', emissive: '#0891b2', emissiveIntensity: 0.9, roughness: 0.15 });
+    XOCHIMILCO_CANALS.forEach((cn) => {
+      const pts = cn.points.map(([la, lo]) => toV(la, lo, 0.18));
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 44, 0.15, 6, false), canalMat);
+      tube.userData.marker = {
+        markerType: 'nature',
+        kind: 'canal',
+        name: cn.name,
+        subtitle: 'Canal de Xochimilco',
+        description: cn.desc,
+        icon: '🛶',
+        lat: cn.points[0][0],
+        lon: cn.points[0][1],
+        x: pts[0].x,
+        z: pts[0].z,
+        depthY: 0.2,
+      };
+      xochimilcoGroup.add(tube);
+      interactables.push(tube);
+    });
+
+    XOCHIMILCO_EMBARCADEROS.forEach((em) => {
+      const { x, z } = geoToWorld(em.lat, em.lon);
+      const pin = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.45, 0.55, 0.4, 12),
+        new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.85 })
+      );
+      pin.position.set(x, 0.35, z);
+      pin.userData.marker = { markerType: 'nature', kind: 'canal', name: em.name, subtitle: 'Xochimilco', description: em.desc, icon: em.icon, lat: em.lat, lon: em.lon, x, z, depthY: 0.35 };
+      xochimilcoGroup.add(pin);
+      interactables.push(pin);
+    });
+
+    CDMX_WATER_BODIES.forEach((wb) => {
+      const { x, z } = geoToWorld(wb.lat, wb.lon);
+      const disk = new THREE.Mesh(
+        new THREE.CylinderGeometry(wb.r, wb.r, 0.14, 22),
+        new THREE.MeshStandardMaterial({ color: '#3b82f6', emissive: '#1d4ed8', emissiveIntensity: 0.75, transparent: true, opacity: 0.85 })
+      );
+      disk.position.set(x, 0.15, z);
+      disk.userData.marker = { markerType: 'nature', kind: 'lake', name: wb.name, subtitle: wb.kind, description: wb.desc, icon: wb.icon, lat: wb.lat, lon: wb.lon, x, z, depthY: 0.2 };
+      xochimilcoGroup.add(disk);
+      interactables.push(disk);
+    });
+
     // ======================================================== MAJOR AVENUES
     const avenuesGroup = new THREE.Group();
     scene.add(avenuesGroup);
@@ -1467,6 +1536,10 @@ export default function MetroScene3D(props) {
       cemeteriesGroup.visible = !!S.showCemeteries;
       coloniasGroup.visible = !!S.showColonias;
       terminalsGroup.visible = !!S.showTerminals;
+      xochimilcoGroup.visible = !!S.showXochimilco;
+      const xScale = XOCHIMILCO_ERA_SCALES[era.year] || XOCHIMILCO_ERA_SCALES[2026];
+      xochLakeMesh.scale.set(xScale.scale * 1.35, xScale.scale, 1);
+      xochLakeMat.opacity = xScale.opacity;
 
       // Pulsing 3D selection ring
       if (S.selectedMarker && S.selectedMarker.x != null) {
