@@ -69,8 +69,8 @@ function StationPictogram({ marker, size = 60 }) {
 
 function Toggle({ on, onClick, onSolo, isSolo, icon, title, sub, color }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-      <button className={`toggle ${on ? 'on' : ''}`} onClick={onClick} style={{ '--c': color, flex: 1 }}>
+    <div className="toggle-row">
+      <button className={`toggle ${on ? 'on' : ''}`} onClick={onClick} style={{ '--c': color }}>
         <span className="ic" style={{ background: `${color}22`, color }}>{icon}</span>
         <span className="txt">
           <b>{title}</b>
@@ -80,20 +80,9 @@ function Toggle({ on, onClick, onSolo, isSolo, icon, title, sub, color }) {
       </button>
       {onSolo && (
         <button
+          className={`solo-btn ${isSolo ? 'on' : ''}`}
           onClick={onSolo}
           title={`Mostrar únicamente: ${title}`}
-          style={{
-            width: 28,
-            height: 36,
-            borderRadius: 9,
-            border: `1px solid ${isSolo ? '#fbbf24' : 'var(--line)'}`,
-            background: isSolo ? 'rgba(251, 191, 36, 0.25)' : 'rgba(255,255,255,0.03)',
-            color: isSolo ? '#fde047' : '#64748b',
-            fontSize: 11,
-            fontWeight: 800,
-            cursor: 'pointer',
-            flexShrink: 0,
-          }}
         >
           S
         </button>
