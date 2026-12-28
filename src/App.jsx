@@ -16,6 +16,7 @@ import {
 import {
   MAJOR_AVENUES, FIBER_OPTIC_NETWORK, CHURCHES_CATHEDRALS, CEMETERIES_DATA,
 } from './data/urbanLayersData.js';
+import { AIRPORTS_DATA, BUS_TERMINALS_DATA, RAIL_LINES_DATA, GUIDED_TOURS } from './data/terminalsData.js';
 
 const fmtTime = (s) => {
   const h = Math.floor(s / 3600) % 24;
@@ -125,13 +126,14 @@ export default function App() {
     power: false,
     ecobici: false,
     cdmxBorder: true,
-    alcaldias: false,
+    alcaldias: true,
     senorios: false,
     colonias: false,
     avenues: true,
     fiber: false,
     churches: false,
     cemeteries: false,
+    terminals: true,
   };
   const DEFAULT_SYSTEMS = {
     metrobus: true,
@@ -193,6 +195,9 @@ export default function App() {
       metroSynth.triggerMarker(m, HISTORICAL_ERAS[eraIndex]?.year ?? 2026);
     }
   };
+
+  const [activeTour, setActiveTour] = useState(null);
+  const [isTopView, setIsTopView] = useState(false);
 
   // Live API states
   const [ecobiciStations, setEcobiciStations] = useState([]);
@@ -301,7 +306,12 @@ export default function App() {
     const cems = CEMETERIES_DATA.map((c) => ({
       markerType: 'cemetery', name: c.name, year: c.year, description: c.desc, icon: '🪦', lat: c.lat, lon: c.lon, ...geoToWorld(c.lat, c.lon), depthY: 0.7,
     }));
-    return [...st, ...mon, ...arch, ...dr, ...ants, ...bikes, ...avs, ...fib, ...chs, ...cems, ...nat, ...tr];
+    const terms = [
+      ...AIRPORTS_DATA.map((a) => ({ markerType: 'terminal', name: a.name, description: a.desc, icon: a.icon, lat: a.lat, lon: a.lon, ...geoToWorld(a.lat, a.lon), depthY: 0.5 })),
+      ...BUS_TERMINALS_DATA.map((b) => ({ markerType: 'terminal', name: b.name, description: b.desc, icon: b.icon, lat: b.lat, lon: b.lon, ...geoToWorld(b.lat, b.lon), depthY: 0.4 })),
+      ...RAIL_LINES_DATA.flatMap((rl) => rl.stations.map(([name, lat, lon]) => ({ markerType: 'terminal', name, description: `${rl.name} (${rl.route}). ${rl.desc}`, icon: '🚄', lat, lon, ...geoToWorld(lat, lon), depthY: 1.6 }))),
+    ];
+    return [...st, ...mon, ...arch, ...dr, ...ants, ...bikes, ...avs, ...fib, ...chs, ...cems, ...terms, ...nat, ...tr];
   }, []);
 
   const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -350,6 +360,38 @@ export default function App() {
     return [];
   }, [routeFrom, routeTo, stationList]);
 
+  // Guided Tour runner
+  useEffect(() => {
+    if (!activeTour) return;
+    const tour = GUIDED_TOURS.find((t) => t.id === activeTour);
+    if (!tour) return;
+    setEraIndex(tour.eraIndex);
+    let idx = 0;
+    const go = () => {
+      const name = tour.stops[idx % tour.stops.length];
+      const target = searchable.find((s) => s.name === name);
+      if (target) {
+        setSelected(target);
+        setFocusMarker({ marker: target, ts: Date.now() });
+      }
+      idx++;
+    };
+    go();
+    const timer = setInterval(go, 4200);
+    return () => clearInterval(timer);
+  }, [activeTour, searchable]);
+
+  const stepStation = (station, dir) => {
+    const lineId = station.lines?.[0]?.id;
+    const line = METRO_LINES.find((l) => l.id === lineId);
+    if (!line) return;
+    const i = line.stations.findIndex((s) => s.name === station.name);
+    const nextSt = line.stations[i + dir];
+    if (!nextSt) return;
+    const found = stationList.find((s) => s.name === nextSt.name);
+    if (found) focus(found);
+  };
+
   const currentEra = HISTORICAL_ERAS[eraIndex];
 
   return (
@@ -390,6 +432,8 @@ export default function App() {
         showFiber={show.fiber}
         showChurches={show.churches}
         showCemeteries={show.cemeteries}
+        showTerminals={show.terminals}
+        selectedMarker={selected}
         ecobiciStations={ecobiciStations}
         timeScale={timeScale}
         simJump={simJump}
@@ -630,14 +674,8 @@ export default function App() {
               <div>
                 <div className="section-title">Sistemas de Transporte (Independientes)</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <Toggle
-                    on={show.metro}
-                    onClick={() => toggle('metro')}
-                    icon={<SystemLogo system="metro" size={22} fallbackText="M" color="#f04e98" />}
-                    title="Metro CDMX"
-                    sub="12 líneas · 195 estaciones"
-                    color="#f04e98"
-                  />
+                  <Toggle on={show.metro} onClick={() => toggle('metro')} icon={<SystemLogo system="metro" size={22} fallbackText="M" color="#f04e98" />} title="Metro CDMX" sub="12 líneas · 195 estaciones" color="#f04e98" />
+                  <Toggle on={show.terminals} onClick={() => toggle('terminals')} icon="✈️" title="Aeropuertos, Centrales y Trenes" sub="AICM, AIFA, TAPO, Norte, El Insurgente" color="#38bdf8" />
                   {Object.entries(TRANSIT_SYSTEMS).map(([k, s]) => (
                     <Toggle
                       key={k}
@@ -720,8 +758,28 @@ export default function App() {
               <Slider label="Opacidad de la ciudad (Rayos X)" value={cityOpacity} onChange={setCityOpacity} />
               <Slider label="Exageración vertical topografía" min={1} max={4} value={topoExaggeration} suffix="×" onChange={setTopoExaggeration} />
               <Slider label="Brillo / neón" value={glow} onChange={setGlow} />
+              <div>
+                <div className="section-title">Tours Guiados 3D</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {GUIDED_TOURS.map((t) => (
+                    <button
+                      key={t.id}
+                      className={`toggle ${activeTour === t.id ? 'on' : ''}`}
+                      style={{ '--c': '#38bdf8' }}
+                      onClick={() => setActiveTour((cur) => (cur === t.id ? null : t.id))}
+                    >
+                      <span className="ic" style={{ background: '#38bdf822', color: '#38bdf8' }}>🎬</span>
+                      <span className="txt">
+                        <b>{t.name}</b>
+                        <small>{activeTour === t.id ? 'En curso… (clic para detener)' : `${t.stops.length} paradas`}</small>
+                      </span>
+                      <span className="switch" />
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="note">
-                <b>Tip:</b> Haz clic en la <b>brújula</b> (abajo a la derecha) en cualquier momento para centrar y alinear el mapa hacia el <b>Norte</b>.
+                <b>Controles:</b> Doble clic para volar a cualquier punto · <b>WASD / Flechas</b> para moverte · <b>Q/E</b> rotar · <b>+ / −</b> zoom.
               </div>
             </>
           )}
@@ -863,7 +921,7 @@ export default function App() {
       )}
 
       {/* ---------------- INFO CARD ---------------- */}
-      {selected && <InfoCard m={selected} onClose={() => setSelected(null)} />}
+      {selected && <InfoCard m={selected} onClose={() => setSelected(null)} onStepStation={stepStation} />}
 
       {/* ---------------- HISTORICAL TIMELINE ("CEBOLLA EN EL TIEMPO") ---------------- */}
       {!hudHidden && show.history && (
@@ -883,9 +941,21 @@ export default function App() {
         </div>
       )}
 
-      {/* ---------------- ONE-HANDED ZOOM CONTROLS ---------------- */}
+      {/* ---------------- ONE-HANDED ZOOM & 2D/3D TILT CONTROLS ---------------- */}
       {!hudHidden && (
         <div className="zoom-stack">
+          <button
+            className="glass zoom-btn"
+            style={{ fontSize: 11 }}
+            onClick={() => {
+              const next = !isTopView;
+              setIsTopView(next);
+              setCameraPreset({ name: next ? 'top' : 'isometric', ts: Date.now() });
+            }}
+            title="Alternar vista 2D (Cenital) / 3D (Isométrica)"
+          >
+            {isTopView ? '3D' : '2D'}
+          </button>
           <button className="glass zoom-btn" onClick={() => setZoomTrigger({ factor: 1.25, ts: Date.now() })} title="Acercar">
             <Plus size={16} />
           </button>
@@ -951,7 +1021,7 @@ export default function App() {
   );
 }
 
-function InfoCard({ m, onClose }) {
+function InfoCard({ m, onClose, onStepStation }) {
   const color =
     m.markerType === 'station' ? m.lines[0].color
       : m.markerType === 'archaeology' ? '#f59e0b'
@@ -992,6 +1062,16 @@ function InfoCard({ m, onClose }) {
                 </div>
               ))}
             </div>
+            {onStepStation && (
+              <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
+                <button className="tbtn on" style={{ flex: 1, justifyContent: 'center' }} onClick={() => onStepStation(m, -1)}>
+                  ← Anterior
+                </button>
+                <button className="tbtn on" style={{ flex: 1, justifyContent: 'center' }} onClick={() => onStepStation(m, 1)}>
+                  Siguiente →
+                </button>
+              </div>
+            )}
           </>
         )}
 

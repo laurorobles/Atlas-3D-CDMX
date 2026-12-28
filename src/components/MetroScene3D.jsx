@@ -43,6 +43,7 @@ import {
   CEMETERIES_DATA,
   COLONIAS_DATA,
 } from '../data/urbanLayersData.js';
+import { AIRPORTS_DATA, BUS_TERMINALS_DATA, RAIL_LINES_DATA } from '../data/terminalsData.js';
 
 const KM_PER_UNIT = 111.2 / 360;
 const SLAB = 136;
@@ -124,6 +125,7 @@ export default function MetroScene3D(props) {
     const controls = new OrbitControls(cam, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.07;
+    controls.zoomToCursor = true;
     controls.maxPolarAngle = Math.PI * 0.62;
     controls.minDistance = 10;
     controls.maxDistance = 240;
@@ -617,9 +619,16 @@ export default function MetroScene3D(props) {
       alcaldiasGroup.add(
         new THREE.Line(
           new THREE.BufferGeometry().setFromPoints(pts),
-          new THREE.LineBasicMaterial({ color: alc.color, transparent: true, opacity: 0.75 })
+          new THREE.LineBasicMaterial({ color: alc.color, transparent: true, opacity: 0.9 })
         )
       );
+      const alcFill = new THREE.Mesh(
+        new THREE.CircleGeometry(alc.r, 6),
+        new THREE.MeshBasicMaterial({ color: alc.color, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false })
+      );
+      alcFill.rotation.x = -Math.PI / 2;
+      alcFill.position.set(x, 0.28, z);
+      alcaldiasGroup.add(alcFill);
       const lbl = makeLabelSprite(alc.name, alc.color, 'rgba(10, 15, 28, 0.82)');
       lbl.scale.multiplyScalar(0.55);
       lbl.position.set(x, 1.8, z);
@@ -641,6 +650,14 @@ export default function MetroScene3D(props) {
       );
       line.computeLineDistances();
       senoriosGroup.add(line);
+      const senFill = new THREE.Mesh(
+        new THREE.CircleGeometry(1, 24),
+        new THREE.MeshBasicMaterial({ color: sen.color, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false })
+      );
+      senFill.rotation.x = -Math.PI / 2;
+      senFill.scale.set(sen.rx, sen.rz, 1);
+      senFill.position.set(x, 0.34, z);
+      senoriosGroup.add(senFill);
       const lbl = makeLabelSprite(sen.name, sen.color, 'rgba(20, 14, 8, 0.85)');
       lbl.scale.multiplyScalar(0.58);
       lbl.position.set(x, 2.2, z);
@@ -777,6 +794,65 @@ export default function MetroScene3D(props) {
       cultureGroup.add(m);
       interactables.push(m);
     });
+
+    // ======================================================== AIRPORTS, BUS TERMINALS & INTERURBAN RAIL
+    const terminalsGroup = new THREE.Group();
+    scene.add(terminalsGroup);
+
+    AIRPORTS_DATA.forEach((ap) => {
+      const { x, z } = geoToWorld(ap.lat, ap.lon);
+      const m = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.1, 1.3, 0.55, 8),
+        new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.85 })
+      );
+      m.position.set(x, 0.45, z);
+      m.userData.marker = { markerType: 'terminal', name: ap.name, description: ap.desc, icon: ap.icon, lat: ap.lat, lon: ap.lon, x, z, depthY: 0.5 };
+      terminalsGroup.add(m);
+      interactables.push(m);
+    });
+
+    BUS_TERMINALS_DATA.forEach((bt) => {
+      const { x, z } = geoToWorld(bt.lat, bt.lon);
+      const m = new THREE.Mesh(
+        new THREE.BoxGeometry(1.2, 0.65, 1.2),
+        new THREE.MeshStandardMaterial({ color: '#f97316', emissive: '#ea580c', emissiveIntensity: 0.75 })
+      );
+      m.position.set(x, 0.4, z);
+      m.userData.marker = { markerType: 'terminal', name: bt.name, description: bt.desc, icon: bt.icon, lat: bt.lat, lon: bt.lon, x, z, depthY: 0.4 };
+      terminalsGroup.add(m);
+      interactables.push(m);
+    });
+
+    RAIL_LINES_DATA.forEach((rl) => {
+      const pts = rl.stations.map(([, la, lo]) => toV(la, lo, 1.6));
+      const curve = new THREE.CatmullRomCurve3(pts);
+      terminalsGroup.add(
+        new THREE.Mesh(
+          new THREE.TubeGeometry(curve, 48, 0.2, 8, false),
+          new THREE.MeshStandardMaterial({ color: rl.color, emissive: rl.color, emissiveIntensity: 0.9 })
+        )
+      );
+      rl.stations.forEach(([name, la, lo]) => {
+        const v = toV(la, lo, 1.6);
+        const st = new THREE.Mesh(
+          new THREE.BoxGeometry(0.75, 0.45, 0.75),
+          new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: rl.color, emissiveIntensity: 0.75 })
+        );
+        st.position.copy(v);
+        st.userData.marker = { markerType: 'terminal', name, description: `${rl.name} (${rl.route}). ${rl.desc}`, icon: '🚄', lat: la, lon: lo, x: v.x, z: v.z, depthY: 1.6 };
+        terminalsGroup.add(st);
+        interactables.push(st);
+      });
+    });
+
+    // ======================================================== 3D PULSING SELECTION RING
+    const selectionRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.1, 1.45, 32),
+      new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+    );
+    selectionRing.rotation.x = -Math.PI / 2;
+    selectionRing.visible = false;
+    scene.add(selectionRing);
 
     // ======================================================== 3D METRO ROUTE HIGHLIGHTER
     const routeGroup = new THREE.Group();
@@ -1153,9 +1229,40 @@ export default function MetroScene3D(props) {
       const p = pick(e);
       if (p) stateRef.current.onSelectMarker?.(p.marker);
     };
+    const onDblClick = (e) => {
+      const p = pick(e);
+      if (p?.marker) {
+        apiRef.current?.fly(p.marker);
+        stateRef.current.onSelectMarker?.(p.marker);
+        return;
+      }
+      // Fly to clicked point on ground plane
+      const r = renderer.domElement.getBoundingClientRect();
+      ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ptr, cam);
+      const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+      const hitPt = new THREE.Vector3();
+      if (ray.ray.intersectPlane(plane, hitPt)) {
+        flyGoal = hitPt;
+        if (cam.isOrthographicCamera) presetAnim = { zoom: Math.min(4.5, cam.zoom * 1.4) };
+      }
+    };
+
+    const keysDown = new Set();
+    const onKeyDown = (e) => {
+      if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'SELECT') return;
+      keysDown.add(e.key.toLowerCase());
+      if (e.key === '+' || e.key === '=') apiRef.current?.zoomBy(1.2);
+      if (e.key === '-' || e.key === '_') apiRef.current?.zoomBy(0.84);
+    };
+    const onKeyUp = (e) => keysDown.delete(e.key.toLowerCase());
+
     renderer.domElement.addEventListener('pointermove', onMove);
     renderer.domElement.addEventListener('pointerdown', onDown);
     renderer.domElement.addEventListener('pointerup', onUp);
+    renderer.domElement.addEventListener('dblclick', onDblClick);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
 
     // ======================================================== CAMERA & ECOBICI API
     const presets = {
@@ -1335,6 +1442,30 @@ export default function MetroScene3D(props) {
       churchesGroup.visible = !!S.showChurches;
       cemeteriesGroup.visible = !!S.showCemeteries;
       coloniasGroup.visible = !!S.showColonias;
+      terminalsGroup.visible = !!S.showTerminals;
+
+      // Pulsing 3D selection ring
+      if (S.selectedMarker && S.selectedMarker.x != null) {
+        selectionRing.visible = true;
+        selectionRing.position.set(S.selectedMarker.x, (S.selectedMarker.depthY ?? 0.3) + 0.15, S.selectedMarker.z);
+        const pulse = 1 + Math.sin(el * 5) * 0.22;
+        selectionRing.scale.set(pulse, pulse, 1);
+      } else {
+        selectionRing.visible = false;
+      }
+
+      // WASD / Arrow keys pan & Q/E rotate
+      const panSpd = 42 * dt;
+      if (keysDown.has('w') || keysDown.has('arrowup')) { controls.target.z -= panSpd; cam.position.z -= panSpd; }
+      if (keysDown.has('s') || keysDown.has('arrowdown')) { controls.target.z += panSpd; cam.position.z += panSpd; }
+      if (keysDown.has('a') || keysDown.has('arrowleft')) { controls.target.x -= panSpd; cam.position.x -= panSpd; }
+      if (keysDown.has('d') || keysDown.has('arrowright')) { controls.target.x += panSpd; cam.position.x += panSpd; }
+      if (keysDown.has('q') || keysDown.has('e')) {
+        const ang = (keysDown.has('q') ? 1 : -1) * 1.4 * dt;
+        const off = cam.position.clone().sub(controls.target);
+        off.applyAxisAngle(new THREE.Vector3(0, 1, 0), ang);
+        cam.position.copy(controls.target).add(off);
+      }
 
       // Day / Night Museum Mode
       const targetBg = S.lightMode ? '#dbe4f0' : '#070b14';
@@ -1489,6 +1620,9 @@ export default function MetroScene3D(props) {
       renderer.domElement.removeEventListener('pointermove', onMove);
       renderer.domElement.removeEventListener('pointerdown', onDown);
       renderer.domElement.removeEventListener('pointerup', onUp);
+      renderer.domElement.removeEventListener('dblclick', onDblClick);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
       controls.dispose();
       composer.dispose();
       renderer.dispose();
