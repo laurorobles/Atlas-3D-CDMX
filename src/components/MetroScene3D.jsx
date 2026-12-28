@@ -845,6 +845,15 @@ export default function MetroScene3D(props) {
       });
     });
 
+    // ======================================================== 3D PRECISION CURSOR RETICLE
+    const cursorReticle = new THREE.Mesh(
+      new THREE.RingGeometry(0.45, 0.62, 24),
+      new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })
+    );
+    cursorReticle.rotation.x = -Math.PI / 2;
+    cursorReticle.visible = false;
+    scene.add(cursorReticle);
+
     // ======================================================== 3D PULSING SELECTION RING
     const selectionRing = new THREE.Mesh(
       new THREE.RingGeometry(1.1, 1.45, 32),
@@ -1203,11 +1212,19 @@ export default function MetroScene3D(props) {
     };
     let lastMoveTime = 0;
     let hoveredOrigEmissive = null;
+    const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const groundHit = new THREE.Vector3();
     const onMove = (e) => {
       const now = performance.now();
       if (now - lastMoveTime < 40) return;
       lastMoveTime = now;
       const p = pick(e);
+      if (ray.ray.intersectPlane(groundPlane, groundHit) && Math.abs(groundHit.x) < SLAB / 2 && Math.abs(groundHit.z) < SLAB / 2) {
+        cursorReticle.visible = true;
+        cursorReticle.position.set(groundHit.x, 0.1, groundHit.z);
+      } else {
+        cursorReticle.visible = false;
+      }
       if (hovered && hovered !== p?.obj) {
         if (hovered.material && hoveredOrigEmissive != null && 'emissiveIntensity' in hovered.material) {
           hovered.material.emissiveIntensity = hoveredOrigEmissive;

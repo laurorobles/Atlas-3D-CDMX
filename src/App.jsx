@@ -170,6 +170,7 @@ export default function App() {
   const [selected, setSelected] = useState(null);
   const [hovered, setHovered] = useState(null);
   const [query, setQuery] = useState('');
+  const [searchCat, setSearchCat] = useState('all'); // 'all' | 'station' | 'history' | 'terminal' | 'nature'
   const [timeScale, setTimeScale] = useState(10);
   const [sim, setSim] = useState({ time: 8 * 3600, trains: 0, inService: true });
   const [simJump, setSimJump] = useState(null);
@@ -317,9 +318,17 @@ export default function App() {
   const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const results = useMemo(() => {
     const q = norm(query.trim());
-    if (!q) return [];
-    return searchable.filter((i) => norm(i.name).includes(q)).slice(0, 10);
-  }, [query, searchable]);
+    if (!q && searchCat === 'all') return [];
+    return searchable
+      .filter((i) => {
+        if (searchCat === 'station' && i.markerType !== 'station') return false;
+        if (searchCat === 'history' && !['monument', 'archaeology', 'church', 'cemetery'].includes(i.markerType)) return false;
+        if (searchCat === 'terminal' && !['terminal', 'transit'].includes(i.markerType)) return false;
+        if (searchCat === 'nature' && !['nature', 'bike'].includes(i.markerType)) return false;
+        return !q || norm(i.name).includes(q);
+      })
+      .slice(0, 12);
+  }, [query, searchCat, searchable]);
 
   const focus = (m) => {
     setSelected(m);
@@ -499,12 +508,38 @@ export default function App() {
           <Search size={15} className="icon" />
           <input ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar estación, monumento, ciclovía…" />
           {!query && <kbd>/</kbd>}
-          {results.length > 0 && (
+          {(results.length > 0 || searchCat !== 'all') && (
             <div className="results glass">
+              <div style={{ display: 'flex', gap: 4, padding: '4px 4px 8px', borderBottom: '1px solid var(--line)', flexWrap: 'wrap' }}>
+                {[
+                  ['all', 'Todos'],
+                  ['station', 'Metro'],
+                  ['history', 'Historia'],
+                  ['terminal', 'Terminales'],
+                  ['nature', 'Naturaleza'],
+                ].map(([k, lbl]) => (
+                  <button
+                    key={k}
+                    onClick={() => setSearchCat(k)}
+                    style={{
+                      padding: '3px 8px',
+                      borderRadius: 99,
+                      border: '1px solid var(--line)',
+                      background: searchCat === k ? 'rgba(56,189,248,0.25)' : 'transparent',
+                      color: searchCat === k ? '#fff' : '#94a3b8',
+                      fontSize: 10.5,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
               {results.map((r, i) => {
                 const ic = getStationIconClass(r);
                 return (
-                  <button key={i} className="result" onClick={() => focus(r)}>
+                  <button key={i} className="result" onClick={() => { setSearchCat('all'); focus(r); }}>
                     {ic ? (
                       <em className={ic} style={{ fontStyle: 'normal', fontSize: 18, color: r.lines?.[0]?.color || '#38bdf8' }} />
                     ) : (
