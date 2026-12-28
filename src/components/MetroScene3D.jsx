@@ -1629,10 +1629,10 @@ export default function MetroScene3D(props) {
       const isFutureMode = !!S.showHistory && era.year > 2026;
       const yr = S.showHistory ? era.year : 2026;
 
-      future2050Group.visible = isFutureMode && yr >= 2050;
-      future2100Group.visible = isFutureMode && yr >= 2100;
-      future2200Group.visible = isFutureMode && yr >= 2200;
-      future2500Group.visible = isFutureMode && yr >= 2500;
+      future2050Group.visible = !!S.showFuture && isFutureMode && yr >= 2050;
+      future2100Group.visible = !!S.showFuture && isFutureMode && yr >= 2100;
+      future2200Group.visible = !!S.showFuture && isFutureMode && yr >= 2200;
+      future2500Group.visible = !!S.showFuture && isFutureMode && yr >= 2500;
 
       // Dynamic 3D Population Density Heatmap synced to selected era!
       popGroup.visible = !!S.showPopulation;
@@ -1669,7 +1669,7 @@ export default function MetroScene3D(props) {
       cultureGroup.visible = !!S.showCulture && yr >= 1950;
       cdmxBorderGroup.visible = !!S.showCdmxBorder && yr >= 1950;
       alcaldiasGroup.visible = !!S.showAlcaldias && yr >= 1950;
-      senoriosGroup.visible = !!S.showSenorios || (isHistoricalMode && yr <= 1628);
+      senoriosGroup.visible = !!S.showSenorios;
       avenuesGroup.visible = !!S.showAvenues && yr >= 1950;
       fiberGroup.visible = !!S.showFiber && yr >= 2000;
       churchesGroup.visible = !!S.showChurches && yr >= 1522;

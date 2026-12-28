@@ -161,6 +161,7 @@ export default function App() {
     terminals: true,
     xochimilco: true,
     population: false,
+    future: true,
   };
   const DEFAULT_SYSTEMS = {
     metrobus: true,
@@ -526,6 +527,7 @@ export default function App() {
         showTerminals={show.terminals}
         showXochimilco={show.xochimilco}
         showPopulation={show.population}
+        showFuture={show.future}
         ghostMetro={ghostMetro}
         selectedMarker={selected}
         ecobiciStations={ecobiciStations}
@@ -720,6 +722,7 @@ export default function App() {
                   <Toggle on={show.subsidence} onClick={() => toggle('subsidence')} onSolo={() => soloLayer('subsidence')} isSolo={soloKey === 'subsidence'} icon="⬇️" title="Hundimientos (Subsidencia)" sub="Hasta 40 cm/año en zona lacustre" color="#e11d48" />
                   <Toggle on={show.culture} onClick={() => toggle('culture')} onSolo={() => soloLayer('culture')} isSolo={soloKey === 'culture'} icon="🎨" title="Museos y Mercados Icónicos" sub="Antropología, Casa Azul, Merced…" color="#ec4899" />
                   <Toggle on={show.history} onClick={() => toggle('history')} onSolo={() => soloLayer('history')} isSolo={soloKey === 'history'} icon={<History size={14} />} title="Mapas Históricos y Futuro" sub="1325 – 2500 (Línea de tiempo)" color="#3b82f6" />
+                  <Toggle on={show.future} onClick={() => toggle('future')} onSolo={() => soloLayer('future')} isSolo={soloKey === 'future'} icon="🛸" title="Futuro (Anillo Aéreo / Arcologías)" sub="Plan Maestro 2050, 2100, 2200 y 2500" color="#2dd4bf" />
                   <Toggle on={show.population} onClick={() => toggle('population')} onSolo={() => soloLayer('population')} isSolo={soloKey === 'population'} icon="👥" title="Densidad de Población 3D" sub="Evolución demográfica 1325–2500" color="#f43f5e" />
                 </div>
               </div>
