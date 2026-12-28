@@ -163,6 +163,7 @@ export default function App() {
   const [show, setShow] = useState(DEFAULT_SHOW);
   const [visibleSystems, setVisibleSystems] = useState(DEFAULT_SYSTEMS);
   const [soloKey, setSoloKey] = useState(null);
+  const [activePreset, setActivePreset] = useState('normal');
   const [openGroups, setOpenGroups] = useState({
     surface: true,
     infra: false,
@@ -175,6 +176,7 @@ export default function App() {
 
   const applyScenePreset = (presetId) => {
     setSoloKey(null);
+    setActivePreset(presetId);
     const allOff = Object.fromEntries(Object.keys(DEFAULT_SHOW).map((k) => [k, false]));
     const sysOff = Object.fromEntries(Object.keys(DEFAULT_SYSTEMS).map((k) => [k, false]));
     const findEra = (yr) => {
@@ -182,7 +184,15 @@ export default function App() {
       return idx >= 0 ? idx : TODAY_ERA_INDEX;
     };
 
-    if (presetId === 'subsuelo') {
+    if (presetId === 'normal') {
+      setEraIndex(TODAY_ERA_INDEX);
+      setLightMode(false);
+      setCityOpacity(88);
+      setGlow(55);
+      setShow(DEFAULT_SHOW);
+      setVisibleSystems(DEFAULT_SYSTEMS);
+      setCameraPreset({ name: 'north', ts: Date.now() });
+    } else if (presetId === 'subsuelo') {
       setEraIndex(TODAY_ERA_INDEX);
       setCityOpacity(25);
       setShow({ ...allOff, city: true, metro: true, trains: true, drainage: true, archaeology: true, lake: true, cdmxBorder: true, alcaldias: true });
@@ -250,6 +260,7 @@ export default function App() {
 
   const handleReset = () => {
     setSoloKey(null);
+    setActivePreset('normal');
     setShow(DEFAULT_SHOW);
     setVisibleSystems(DEFAULT_SYSTEMS);
     setVisibleLines(Object.fromEntries(METRO_LINES.map((l) => [l.id, true])));
@@ -335,6 +346,7 @@ export default function App() {
 
   const toggle = (k) => {
     setSoloKey(null);
+    setActivePreset(null);
     setShow((s) => ({ ...s, [k]: !s[k] }));
   };
 
@@ -794,6 +806,7 @@ export default function App() {
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 5 }}>
                   {[
+                    ['normal', '🏙️ Normal'],
                     ['subsuelo', '🚇 Subsuelo'],
                     ['tenochtitlan', '🛕 1519'],
                     ['nocturna', '🌆 Neón'],
@@ -807,9 +820,9 @@ export default function App() {
                       style={{
                         padding: '6px 4px',
                         borderRadius: 8,
-                        border: '1px solid var(--line)',
-                        background: 'rgba(255,255,255,0.04)',
-                        color: '#e2e8f0',
+                        border: `1px solid ${activePreset === id ? '#38bdf8' : 'var(--line)'}`,
+                        background: activePreset === id ? 'rgba(56,189,248,0.22)' : 'rgba(255,255,255,0.04)',
+                        color: activePreset === id ? '#ffffff' : '#cbd5e1',
                         fontSize: 11,
                         fontWeight: 600,
                         cursor: 'pointer',
@@ -1228,7 +1241,17 @@ export default function App() {
           <p style={{ fontSize: 11, color: '#cbd5e1', lineHeight: 1.35 }}>{currentEra.summary}</p>
           <div className="seg">
             {HISTORICAL_ERAS.map((e, idx) => (
-              <button key={e.year} className={eraIndex === idx ? 'on' : ''} onClick={() => setEraIndex(idx)}>
+              <button
+                key={e.year}
+                className={eraIndex === idx ? 'on' : ''}
+                onClick={() => {
+                  setEraIndex(idx);
+                  if (e.year === 2026) {
+                    setShow((s) => ({ ...s, buildings: true, city: true }));
+                    if (cityOpacity < 70) setCityOpacity(88);
+                  }
+                }}
+              >
                 {e.year === 2026 ? 'Hoy' : e.year}
               </button>
             ))}

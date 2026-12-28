@@ -1600,6 +1600,8 @@ export default function MetroScene3D(props) {
     let simTime = 8 * 3600;
     let tickAcc = 0;
     let raf = 0;
+    let lastCityOp = -1;
+    const lineOpened = Object.fromEntries(METRO_LINES.map((l) => [l.id, Number(l.opened) || 1969]));
     const tmpV = new THREE.Vector3();
     const tmpT = new THREE.Vector3();
 
@@ -1635,12 +1637,15 @@ export default function MetroScene3D(props) {
       const el = clock.elapsedTime;
       const S = stateRef.current;
 
-      // Visibility
+      // Visibility (only update cityMats when opacity changes!)
       const op = S.cityOpacity / 100;
-      cityMats.forEach(({ m, base }) => {
-        m.opacity = base * op;
-        m.depthWrite = op > 0.85;
-      });
+      if (op !== lastCityOp) {
+        lastCityOp = op;
+        cityMats.forEach(({ m, base }) => {
+          m.opacity = base * op;
+          m.depthWrite = op > 0.85;
+        });
+      }
       const era = HISTORICAL_ERAS[S.eraIndex] || HISTORICAL_ERAS[7];
       const isHistoricalMode = !!S.showHistory && era.year < 2026;
       const isFutureMode = !!S.showHistory && era.year > 2026;
@@ -1759,7 +1764,6 @@ export default function MetroScene3D(props) {
       // Metro lines: chronological by opening year (1969 -> 2012), OR Ghost Metro overlay!
       const showGhost = isHistoricalMode && !!S.ghostMetro;
       metroGroup.visible = !!S.showMetro && (yr >= 1969 || showGhost);
-      const lineOpened = Object.fromEntries(METRO_LINES.map((l) => [l.id, Number(l.opened) || 1969]));
       lineGroups.forEach((g, id) => {
         g.visible = !!S.visibleLines[id] && (showGhost || yr >= lineOpened[id]);
       });
