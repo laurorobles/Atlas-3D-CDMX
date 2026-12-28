@@ -1684,8 +1684,8 @@ export default function MetroScene3D(props) {
       xitleGroup.visible = !!S.showXitle;
       subsidenceGroup.visible = !!S.showSubsidence && yr >= 1950;
       cultureGroup.visible = !!S.showCulture && yr >= 1950;
-      cdmxBorderGroup.visible = !!S.showCdmxBorder && yr >= 1950;
-      alcaldiasGroup.visible = !!S.showAlcaldias && yr >= 1950;
+      cdmxBorderGroup.visible = !!S.showCdmxBorder;
+      alcaldiasGroup.visible = !!S.showAlcaldias;
       senoriosGroup.visible = !!S.showSenorios;
       avenuesGroup.visible = !!S.showAvenues && yr >= 1950;
       fiberGroup.visible = !!S.showFiber && yr >= 2000;

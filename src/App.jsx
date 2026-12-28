@@ -185,13 +185,13 @@ export default function App() {
     if (presetId === 'subsuelo') {
       setEraIndex(TODAY_ERA_INDEX);
       setCityOpacity(25);
-      setShow({ ...allOff, city: true, metro: true, trains: true, drainage: true, archaeology: true, lake: true });
+      setShow({ ...allOff, city: true, metro: true, trains: true, drainage: true, archaeology: true, lake: true, cdmxBorder: true, alcaldias: true });
       setVisibleSystems(sysOff);
       setCameraPreset({ name: 'underground', ts: Date.now() });
     } else if (presetId === 'tenochtitlan') {
       setEraIndex(findEra(1519));
       setCityOpacity(90);
-      setShow({ ...allOff, city: true, buildings: true, monuments: true, nature: true, xochimilco: true, topography: true, history: true, senorios: true, xitle: true });
+      setShow({ ...allOff, city: true, buildings: true, monuments: true, nature: true, xochimilco: true, topography: true, history: true, senorios: true, xitle: true, cdmxBorder: true, alcaldias: true });
       setVisibleSystems(sysOff);
       setCameraPreset({ name: 'isometric', ts: Date.now() });
     } else if (presetId === 'nocturna') {
@@ -199,19 +199,19 @@ export default function App() {
       setLightMode(false);
       setCityOpacity(92);
       setGlow(75);
-      setShow({ ...DEFAULT_SHOW, fiber: true, avenues: true, antennas: true, monuments: true, buildings: true, metro: true, trains: true });
+      setShow({ ...DEFAULT_SHOW, fiber: true, avenues: true, antennas: true, monuments: true, buildings: true, metro: true, trains: true, cdmxBorder: true, alcaldias: true });
       setVisibleSystems(DEFAULT_SYSTEMS);
       setCameraPreset({ name: 'centro', ts: Date.now() });
     } else if (presetId === 'futuro2100') {
       setEraIndex(findEra(2100));
       setCityOpacity(75);
-      setShow({ ...allOff, city: true, buildings: true, topography: true, xochimilco: true, history: true, future: true, population: true, metro: true, trains: true });
+      setShow({ ...allOff, city: true, buildings: true, topography: true, xochimilco: true, history: true, future: true, population: true, metro: true, trains: true, cdmxBorder: true, alcaldias: true });
       setVisibleSystems(DEFAULT_SYSTEMS);
       setCameraPreset({ name: 'isometric', ts: Date.now() });
     } else if (presetId === 'futuro2500') {
       setEraIndex(findEra(2500));
       setCityOpacity(65);
-      setShow({ ...allOff, city: true, topography: true, nature: true, xochimilco: true, history: true, future: true });
+      setShow({ ...allOff, city: true, topography: true, nature: true, xochimilco: true, history: true, future: true, cdmxBorder: true, alcaldias: true });
       setVisibleSystems(sysOff);
       setCameraPreset({ name: 'isometric', ts: Date.now() });
     } else if (presetId === 'demografia') {
@@ -235,10 +235,14 @@ export default function App() {
     const sysOff = Object.fromEntries(Object.keys(DEFAULT_SYSTEMS).map((k) => [k, false]));
     if (key in DEFAULT_SHOW) {
       allOff[key] = true;
+      allOff.cdmxBorder = true;
+      allOff.alcaldias = true;
       setShow(allOff);
       setVisibleSystems(sysOff);
     } else if (key in DEFAULT_SYSTEMS) {
       sysOff[key] = true;
+      allOff.cdmxBorder = true;
+      allOff.alcaldias = true;
       setShow(allOff);
       setVisibleSystems(sysOff);
     }
