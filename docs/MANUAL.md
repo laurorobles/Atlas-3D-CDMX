@@ -1,21 +1,29 @@
 # Manual de Uso — Atlas 3D CDMX
 
-## Controles de Cámara
-* **Rotar:** Clic izquierdo + arrastrar.
-* **Mover (Pan):** Clic derecho + arrastrar (o `Shift` + arrastrar).
-* **Zoom:** Rueda del ratón / pellizco en trackpad.
-* **Centrar al Norte:** Haz clic en la **Brújula** (esquina inferior derecha) o en el botón **Norte** arriba.
-* **Atajos de teclado:** `/` abre el buscador universal · `Esc` cierra fichas y resultados.
-* **Botón Reset:** Restablece la cámara al Norte, época actual y capas por defecto.
+## Navegación y Controles
+* **Rotar:** Clic izquierdo + arrastrar (1 dedo en móvil).
+* **Mover (Pan):** Clic derecho + arrastrar (2 dedos en móvil) o teclas **`W A S D` / Flechas**.
+* **Rotar con teclado:** Teclas **`Q`** y **`E`**.
+* **Zoom hacia el cursor:** Rueda del ratón (pellizco en móvil), teclas **`+` / `−`** o botones táctiles **`+` / `−`**.
+* **Volar a cualquier punto:** **Doble clic** sobre el mapa o cualquier marcador.
+* **Centrar al Norte:** Clic en la **Brújula** (esquina inferior derecha).
+* **Vista 2D ↔ 3D:** Botón **`2D / 3D`** encima de los controles de zoom.
+* **Modo Pantalla Limpia:** Botón **`👁️`** arriba a la derecha para ocultar toda la interfaz.
+* **Postal 3D:** Botón **`⬇️`** para descargar una captura PNG con el sello del año actual.
+* **Reset:** Botón **`↺`** para restablecer vista, época y capas.
 
-## Pestañas del Panel Izquierdo
-1. **Capas:** Activa o desactiva Suelo urbano, Edificios (adaptados a la época seleccionada), Monumentos, Naturaleza, Topografía 3D, Mapas Históricos, Ciclovías, Antenas, Red Eléctrica, Zonificación Sísmica, Límites (CDMX, 16 Alcaldías, Señoríos), Hallazgos INAH, Ríos entubados y Drenaje Profundo.
-2. **Movilidad:** Control independiente para Metro (y cada una de sus 12 líneas), Metrobús, Cablebús, Trolebús Elevado, Tren Ligero y Tren Suburbano.
-3. **En Vivo:** Muestra Clima/Calidad del Aire en tiempo real y permite conectar el feed oficial **Ecobici GBFS** + velocidad de simulación de trenes.
-4. **Vista:** Opacidad de la ciudad (modo Rayos X) e intensidad de brillo neón.
+## Modo Solo (`S`) en Capas
+Cada capa y sistema de transporte cuenta con dos controles:
+* **Switch principal:** Activa o desactiva esa capa combinándola con las demás.
+* **Botón `S` (Solo):** Oculta todo lo demás y muestra **únicamente esa capa**. Vuelve a pulsar `S` para restaurar.
+
+## Buscador Universal (`/`)
+Presiona **`/`** o haz clic en la barra superior. Incluye filtros rápidos (**Todos · Metro · Historia · Terminales · Naturaleza**) y vuela la cámara directamente al lugar elegido.
+
+## Máquina del Tiempo (1325 – 2500)
+* Usa la barra inferior para viajar entre **1325, 1519, 1628, 1855, 1950, 1970, 1985, Hoy, 2050, 2100, 2200 y 2500**.
+* En épocas pasadas solo se muestran los elementos que existían en ese momento; puedes activar **`👻 Metro Hoy`** para superponer la red actual sobre Tenochtitlan.
+* En la barra verás el contador de población estimada (`👥`) de cada época; activa la capa **Densidad de Población 3D** para visualizar dónde se concentra la población en cada siglo.
 
 ## Modo Synth CDMX
-Haz clic en el botón **Synth** en la barra superior para encender el sintetizador:
-* Selecciona una escala musical (*Pentatónica Menor, Dórica, Lidia, Prehispánica*).
-* Activa **Autogenerativo** para secuencias polirrítmicas automáticas y **Drone TEO** para una base grave del drenaje profundo.
-* Haz clic en cualquier estación, monumento o pirámide en el mapa 3D para disparar notas y acordes en vivo.
+Activa el botón **Synth** arriba a la derecha para encender el sintetizador generativo Web Audio API (escalas, secuenciador autogenerativo, Drone TEO y ejecución al hacer clic en estaciones o monumentos).

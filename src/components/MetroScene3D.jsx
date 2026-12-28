@@ -1023,12 +1023,29 @@ export default function MetroScene3D(props) {
         emissive: '#e11d48',
         emissiveIntensity: 0.7,
         transparent: true,
-        opacity: 0.58,
+        opacity: 0.62,
       });
       const cyl = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.2, 1, 16), mat);
       cyl.position.set(x, 0.5, z);
+      cyl.userData.marker = {
+        markerType: 'population',
+        name: `Densidad · ${nd.name}`,
+        description: `Zona demográfica (${nd.region}). La altura y el color (azul → amarillo → naranja → rojo intenso) reflejan la concentración poblacional de esta zona en la época seleccionada.`,
+        icon: '👥',
+        lat: nd.lat,
+        lon: nd.lon,
+        x,
+        z,
+        depthY: 2.0,
+      };
       popGroup.add(cyl);
-      return { mesh: cyl, mat, region: nd.region };
+      interactables.push(cyl);
+
+      const lbl = makeLabelSprite(nd.name.split('/')[0].trim(), '#fda4af', 'rgba(15, 23, 42, 0.8)');
+      lbl.scale.multiplyScalar(0.45);
+      lbl.position.set(x, 3.2, z);
+      popGroup.add(lbl);
+      return { mesh: cyl, mat, lbl, region: nd.region };
     });
 
     // ======================================================== FUTURE PROJECTIONS (2050, 2100, 2200, 2500)
