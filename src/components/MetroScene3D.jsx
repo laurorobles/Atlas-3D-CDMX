@@ -1202,19 +1202,26 @@ export default function MetroScene3D(props) {
       return null;
     };
     let lastMoveTime = 0;
+    let hoveredOrigEmissive = null;
     const onMove = (e) => {
       const now = performance.now();
       if (now - lastMoveTime < 40) return;
       lastMoveTime = now;
       const p = pick(e);
       if (hovered && hovered !== p?.obj) {
-        hovered.scale.setScalar(1);
+        if (hovered.material && hoveredOrigEmissive != null && 'emissiveIntensity' in hovered.material) {
+          hovered.material.emissiveIntensity = hoveredOrigEmissive;
+        }
         hovered = null;
+        hoveredOrigEmissive = null;
       }
       if (p) {
-        if (p.obj) {
+        if (p.obj && p.obj !== hovered) {
           hovered = p.obj;
-          hovered.scale.setScalar(1.3);
+          if (hovered.material && 'emissiveIntensity' in hovered.material) {
+            hoveredOrigEmissive = hovered.material.emissiveIntensity;
+            hovered.material.emissiveIntensity = Math.min(2.2, hoveredOrigEmissive + 0.65);
+          }
         }
         renderer.domElement.style.cursor = 'pointer';
         stateRef.current.onHoverMarker?.({ marker: p.marker, x: e.clientX, y: e.clientY });
