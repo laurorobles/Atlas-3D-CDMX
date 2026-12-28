@@ -145,3 +145,101 @@ input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 16p
 
 ::-webkit-scrollbar { width: 6px; }
 ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 99px; }
+
+/* ---------------- MOBILE & TABLET RESPONSIVE ---------------- */
+.mobile-only { display: none; }
+.desktop-only { display: flex; }
+
+.timeline-bar {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 460px;
+  max-width: 58vw;
+}
+
+.zoom-stack {
+  position: absolute;
+  right: 16px;
+  bottom: 94px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.zoom-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  color: #f8fafc;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+@media (max-width: 768px) {
+  .mobile-only { display: flex; }
+  .desktop-only { display: none !important; }
+
+  .topbar {
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+  .brand { padding: 6px 10px 6px 6px; gap: 8px; }
+  .brand h1 { font-size: 13px; }
+  .brand p { display: none; }
+
+  .search { max-width: none; }
+  .search input { padding: 9px 10px 9px 32px; font-size: 12px; }
+  .search kbd { display: none; }
+
+  .toolbar { padding: 4px; gap: 2px; }
+  .tbtn { padding: 7px 8px; font-size: 11px; }
+
+  /* Bottom Sheet for Side Panel on Mobile */
+  .panel {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-height: 58vh;
+    border-radius: 20px 20px 0 0;
+    z-index: 45;
+  }
+
+  /* Bottom Sheet for InfoCard on Mobile */
+  .card {
+    top: auto;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    width: auto;
+    max-height: 55vh;
+    z-index: 50;
+  }
+
+  /* Compact Timeline on Mobile */
+  .timeline-bar {
+    min-width: 0;
+    width: calc(100vw - 96px);
+    max-width: none;
+    left: 10px;
+    transform: none;
+    bottom: 10px;
+    padding: 8px 10px;
+  }
+  .timeline-bar p { display: none; }
+  .timeline-bar .seg { overflow-x: auto; }
+}
+

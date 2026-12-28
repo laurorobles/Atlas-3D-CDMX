@@ -96,10 +96,11 @@ export default function MetroScene3D(props) {
     scene.background = new THREE.Color('#070b14');
     scene.fog = new THREE.FogExp2('#070b14', 0.003);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    const isMobile = window.innerWidth < 768;
+    const renderer = new THREE.WebGLRenderer({ antialias: !isMobile, powerPreference: 'high-performance' });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.5 : 2));
+    renderer.shadowMap.enabled = !isMobile;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
@@ -1068,6 +1069,19 @@ export default function MetroScene3D(props) {
         renderPass.camera = cam;
         controls.update();
       },
+      zoomBy(factor) {
+        if (cam.isOrthographicCamera) {
+          cam.zoom = Math.max(0.4, Math.min(6, cam.zoom * factor));
+          cam.updateProjectionMatrix();
+        } else {
+          const dir = cam.position.clone().sub(controls.target);
+          dir.multiplyScalar(1 / factor);
+          if (dir.length() >= 10 && dir.length() <= 240) {
+            cam.position.copy(controls.target).add(dir);
+          }
+        }
+        controls.update();
+      },
       preset(name) {
         const p = presets[name];
         if (!p) return;
@@ -1376,5 +1390,7 @@ export default function MetroScene3D(props) {
   useEffect(() => { apiRef.current?.updateEcobici(props.ecobiciStations); }, [props.ecobiciStations]);
   useEffect(() => { apiRef.current?.updateRoute(props.activeRoute); }, [props.activeRoute]);
 
-  return <div ref={mountRef} style={{ position: 'absolute', inset: 0 }} />;
+  useEffect(() => { if (props.zoomTrigger?.factor) apiRef.current?.zoomBy(props.zoomTrigger.factor); }, [props.zoomTrigger]);
+
+  return <div ref={mountRef} style={{ position: 'absolute', inset: 0, touchAction: 'none' }} />;
 }

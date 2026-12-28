@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
 import {
-  Layers, Search, X, Compass, Camera, Train, Radio, Eye, Box, Landmark, Bike, Zap, Activity, Wind, RotateCcw, Mountain, History, Music, BookOpen, ExternalLink, Sun, Moon, Route,
+  Layers, Search, X, Compass, Camera, Train, Radio, Eye, EyeOff, Box, Landmark, Bike, Zap, Activity, Wind, RotateCcw, Mountain, History, Music, BookOpen, ExternalLink, Sun, Moon, Route, SlidersHorizontal, Plus, Minus,
 } from 'lucide-react';
 import MetroScene3D from './components/MetroScene3D.jsx';
 import { OfficialStationBadge, SystemLogo, getStationIconClass } from './components/OfficialIcons.jsx';
@@ -89,6 +89,9 @@ function Slider({ label, value, onChange, min = 0, max = 100, suffix = '%' }) {
 
 export default function App() {
   const [tab, setTab] = useState('capas');
+  const [panelOpen, setPanelOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 768 : true));
+  const [hudHidden, setHudHidden] = useState(false);
+  const [zoomTrigger, setZoomTrigger] = useState(null);
   const [eraIndex, setEraIndex] = useState(HISTORICAL_ERAS.length - 1); // Default: Hoy
   const [cityOpacity, setCityOpacity] = useState(88);
   const [glow, setGlow] = useState(55);
@@ -369,29 +372,63 @@ export default function App() {
         onCompassAngle={setCompassAngle}
         cameraMode={cameraMode}
         cameraPreset={cameraPreset}
+        zoomTrigger={zoomTrigger}
         focusMarker={focusMarker}
         onSelectMarker={handleSelectMarker}
         onHoverMarker={setHovered}
       />
       <div className="vignette" />
 
+      {/* ---------------- RESTORE HUD BUTTON (ZEN MODE) ---------------- */}
+      {hudHidden && (
+        <button
+          className="glass"
+          onClick={() => setHudHidden(false)}
+          style={{
+            position: 'absolute',
+            top: 14,
+            right: 14,
+            padding: '10px 14px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            color: '#f8fafc',
+            fontSize: 12,
+            fontWeight: 600,
+            cursor: 'pointer',
+            zIndex: 60,
+          }}
+        >
+          <Eye size={15} color="#38bdf8" /> Mostrar menús
+        </button>
+      )}
+
       {/* ---------------- TOP BAR ---------------- */}
+      {!hudHidden && (
       <div className="topbar">
         <div className="brand glass">
           <img
             src="./extasis-logo.png"
             alt="Extasis Records"
-            style={{ width: 38, height: 38, borderRadius: 10, objectFit: 'cover', border: '1px solid rgba(255,255,255,0.2)' }}
+            style={{ width: 34, height: 34, borderRadius: 9, objectFit: 'cover', border: '1px solid rgba(255,255,255,0.2)' }}
           />
           <div>
             <h1>Atlas 3D CDMX</h1>
             <p>by Extasis Records · 1325 – Hoy</p>
           </div>
+          <button
+            className={`tbtn ${panelOpen ? 'on' : ''}`}
+            onClick={() => setPanelOpen((o) => !o)}
+            title="Mostrar/ocultar panel de capas"
+            style={{ marginLeft: 4 }}
+          >
+            <SlidersHorizontal size={14} />
+          </button>
         </div>
 
         <div className="search">
           <Search size={15} className="icon" />
-          <input ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar estación, monumento, ciclovía, antena, mamut…" />
+          <input ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar estación, monumento, ciclovía…" />
           {!query && <kbd>/</kbd>}
           {results.length > 0 && (
             <div className="results glass">
@@ -414,49 +451,52 @@ export default function App() {
         </div>
 
         <div className="toolbar glass">
-          {[
-            ['north', 'Norte'],
-            ['isometric', 'Iso'],
-            ['underground', 'Subsuelo'],
-            ['centro', 'Centro'],
-            ['top', 'Cenital'],
-          ].map(([id, label]) => (
-            <button key={id} className={`tbtn ${cameraPreset.name === id ? 'on' : ''}`} onClick={() => setCameraPreset({ name: id, ts: Date.now() })}>
-              {id === 'north' && <Compass size={13} />}
-              {label}
+          <div className="desktop-only" style={{ gap: 4 }}>
+            {[
+              ['north', 'Norte'],
+              ['isometric', 'Iso'],
+              ['underground', 'Subsuelo'],
+              ['centro', 'Centro'],
+              ['top', 'Cenital'],
+            ].map(([id, label]) => (
+              <button key={id} className={`tbtn ${cameraPreset.name === id ? 'on' : ''}`} onClick={() => setCameraPreset({ name: id, ts: Date.now() })}>
+                {id === 'north' && <Compass size={13} />}
+                {label}
+              </button>
+            ))}
+            <div className="sep" />
+            <button className="tbtn on" onClick={() => setCameraMode((m) => (m === 'ortho' ? 'persp' : 'ortho'))}>
+              <Camera size={13} />
+              {cameraMode === 'ortho' ? 'Orto' : '3D'}
             </button>
-          ))}
-          <div className="sep" />
-          <button className="tbtn on" onClick={() => setCameraMode((m) => (m === 'ortho' ? 'persp' : 'ortho'))}>
-            <Camera size={13} />
-            {cameraMode === 'ortho' ? 'Orto' : '3D'}
-          </button>
-          <button className="tbtn" onClick={() => setLightMode((m) => !m)} title="Modo Día (Museo) / Noche (Neón)">
-            {lightMode ? <Moon size={13} /> : <Sun size={13} />}
-            {lightMode ? 'Noche' : 'Día'}
-          </button>
+            <button className="tbtn" onClick={() => setLightMode((m) => !m)} title="Modo Día (Museo) / Noche (Neón)">
+              {lightMode ? <Moon size={13} /> : <Sun size={13} />}
+              {lightMode ? 'Noche' : 'Día'}
+            </button>
+          </div>
           <button className="tbtn" onClick={handleReset} title="Restablecer vista y capas">
             <RotateCcw size={13} />
-            Reset
           </button>
-          <div className="sep" />
           <button
             className={`tbtn ${synthOn ? 'on' : ''}`}
             onClick={toggleSynth}
-            title="Activar/desactivar Modo Synth CDMX"
+            title="Modo Synth CDMX"
             style={synthOn ? { background: 'rgba(240, 78, 152, 0.25)', borderColor: '#f04e98', color: '#fff' } : undefined}
           >
             <Music size={13} />
-            Synth
           </button>
-          <button className={`tbtn ${docsOpen ? 'on' : ''}`} onClick={() => setDocsOpen((o) => !o)} title="Documentación, mapas y fuentes">
+          <button className={`tbtn ${docsOpen ? 'on' : ''}`} onClick={() => setDocsOpen((o) => !o)} title="Documentación y fuentes">
             <BookOpen size={13} />
-            Docs
+          </button>
+          <button className="tbtn" onClick={() => setHudHidden(true)} title="Ocultar interfaz (Pantalla limpia)">
+            <EyeOff size={13} />
           </button>
         </div>
       </div>
+      )}
 
-      {/* ---------------- SIDE PANEL ---------------- */}
+      {/* ---------------- SIDE PANEL (COLLAPSIBLE & MOBILE BOTTOM SHEET) ---------------- */}
+      {!hudHidden && panelOpen && (
       <aside className="panel glass">
         <div className="tabs">
           {[
@@ -651,6 +691,7 @@ export default function App() {
           )}
         </div>
       </aside>
+      )}
 
       {/* ---------------- SYNTH CDMX FLOATING PANEL (OPTIONAL) ---------------- */}
       {synthOn && (
@@ -789,25 +830,11 @@ export default function App() {
       {selected && <InfoCard m={selected} onClose={() => setSelected(null)} />}
 
       {/* ---------------- HISTORICAL TIMELINE ("CEBOLLA EN EL TIEMPO") ---------------- */}
-      {show.history && (
-        <div
-          className="glass"
-          style={{
-            position: 'absolute',
-            bottom: 14,
-            left: '50%',
-            transform: 'translateX(-50%)',
-            padding: '10px 16px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 6,
-            minWidth: 460,
-            maxWidth: '58vw',
-          }}
-        >
+      {!hudHidden && show.history && (
+        <div className="glass timeline-bar">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
             <span style={{ fontSize: 12, fontWeight: 700, color: '#fbbf24' }}>{currentEra.title}</span>
-            <span style={{ fontSize: 11, color: '#94a3b8' }}>{fmtTime(sim.time)} · {sim.trains} trenes</span>
+            <span className="desktop-only" style={{ fontSize: 11, color: '#94a3b8' }}>{fmtTime(sim.time)} · {sim.trains} trenes</span>
           </div>
           <p style={{ fontSize: 11, color: '#cbd5e1', lineHeight: 1.35 }}>{currentEra.summary}</p>
           <div className="seg">
@@ -817,6 +844,18 @@ export default function App() {
               </button>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* ---------------- ONE-HANDED ZOOM CONTROLS ---------------- */}
+      {!hudHidden && (
+        <div className="zoom-stack">
+          <button className="glass zoom-btn" onClick={() => setZoomTrigger({ factor: 1.25, ts: Date.now() })} title="Acercar">
+            <Plus size={16} />
+          </button>
+          <button className="glass zoom-btn" onClick={() => setZoomTrigger({ factor: 0.8, ts: Date.now() })} title="Alejar">
+            <Minus size={16} />
+          </button>
         </div>
       )}
 
