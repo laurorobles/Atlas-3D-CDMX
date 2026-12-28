@@ -67,16 +67,38 @@ function StationPictogram({ marker, size = 60 }) {
   );
 }
 
-function Toggle({ on, onClick, icon, title, sub, color }) {
+function Toggle({ on, onClick, onSolo, isSolo, icon, title, sub, color }) {
   return (
-    <button className={`toggle ${on ? 'on' : ''}`} onClick={onClick} style={{ '--c': color }}>
-      <span className="ic" style={{ background: `${color}22`, color }}>{icon}</span>
-      <span className="txt">
-        <b>{title}</b>
-        {sub && <small>{sub}</small>}
-      </span>
-      <span className="switch" />
-    </button>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+      <button className={`toggle ${on ? 'on' : ''}`} onClick={onClick} style={{ '--c': color, flex: 1 }}>
+        <span className="ic" style={{ background: `${color}22`, color }}>{icon}</span>
+        <span className="txt">
+          <b>{title}</b>
+          {sub && <small>{sub}</small>}
+        </span>
+        <span className="switch" />
+      </button>
+      {onSolo && (
+        <button
+          onClick={onSolo}
+          title={`Mostrar únicamente: ${title}`}
+          style={{
+            width: 28,
+            height: 36,
+            borderRadius: 9,
+            border: `1px solid ${isSolo ? '#fbbf24' : 'var(--line)'}`,
+            background: isSolo ? 'rgba(251, 191, 36, 0.25)' : 'rgba(255,255,255,0.03)',
+            color: isSolo ? '#fde047' : '#64748b',
+            fontSize: 11,
+            fontWeight: 800,
+            cursor: 'pointer',
+            flexShrink: 0,
+          }}
+        >
+          S
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -150,8 +172,31 @@ export default function App() {
 
   const [show, setShow] = useState(DEFAULT_SHOW);
   const [visibleSystems, setVisibleSystems] = useState(DEFAULT_SYSTEMS);
+  const [soloKey, setSoloKey] = useState(null);
+
+  const soloLayer = (key) => {
+    if (soloKey === key) {
+      setSoloKey(null);
+      setShow(DEFAULT_SHOW);
+      setVisibleSystems(DEFAULT_SYSTEMS);
+      return;
+    }
+    setSoloKey(key);
+    const allOff = Object.fromEntries(Object.keys(DEFAULT_SHOW).map((k) => [k, false]));
+    const sysOff = Object.fromEntries(Object.keys(DEFAULT_SYSTEMS).map((k) => [k, false]));
+    if (key in DEFAULT_SHOW) {
+      allOff[key] = true;
+      setShow(allOff);
+      setVisibleSystems(sysOff);
+    } else if (key in DEFAULT_SYSTEMS) {
+      sysOff[key] = true;
+      setShow(allOff);
+      setVisibleSystems(sysOff);
+    }
+  };
 
   const handleReset = () => {
+    setSoloKey(null);
     setShow(DEFAULT_SHOW);
     setVisibleSystems(DEFAULT_SYSTEMS);
     setVisibleLines(Object.fromEntries(METRO_LINES.map((l) => [l.id, true])));
@@ -235,7 +280,10 @@ export default function App() {
   const [liveWeather, setLiveWeather] = useState(null);
   const searchRef = useRef(null);
 
-  const toggle = (k) => setShow((s) => ({ ...s, [k]: !s[k] }));
+  const toggle = (k) => {
+    setSoloKey(null);
+    setShow((s) => ({ ...s, [k]: !s[k] }));
+  };
 
   // Fetch live Weather & Air Quality on mount (Open-Meteo CDMX)
   useEffect(() => {
@@ -662,56 +710,56 @@ export default function App() {
               <div>
                 <div className="section-title">Superficie y Ciudad</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <Toggle on={show.city} onClick={() => toggle('city')} icon="🗺️" title="Suelo urbano" sub="Traza base de la CDMX" color="#94a3b8" />
-                  <Toggle on={show.buildings} onClick={() => toggle('buildings')} icon={<Box size={14} />} title="Edificios" sub="1,350 bloques urbanos" color="#a78bfa" />
-                  <Toggle on={show.monuments} onClick={() => toggle('monuments')} icon={<Landmark size={14} />} title="Monumentos e Hitos" sub="Zócalo, Ángel, Torres, Estadios" color="#fbbf24" />
-                  <Toggle on={show.nature} onClick={() => toggle('nature')} icon="🌲" title="Bosques, Parques y Lagos" sub="Chapultepec, Xochimilco, ríos" color="#22c55e" />
-                  <Toggle on={show.xochimilco} onClick={() => toggle('xochimilco')} icon="🛶" title="Canales Xochimilco y Presas" sub="Evolución 1325–Hoy, presas y lagos" color="#0ea5e9" />
-                  <Toggle on={show.topography} onClick={() => toggle('topography')} icon={<Mountain size={14} />} title="Topografía 3D + Volcanes" sub="Malla DEM, Ajusco, Popo e Izta" color="#34d399" />
-                  <Toggle on={show.xitle} onClick={() => toggle('xitle')} icon="🌋" title="Derrame del Xitle (~250 d.C.)" sub="Pedregal de San Ángel / CU" color="#ea580c" />
-                  <Toggle on={show.subsidence} onClick={() => toggle('subsidence')} icon="⬇️" title="Hundimientos (Subsidencia)" sub="Hasta 40 cm/año en zona lacustre" color="#e11d48" />
-                  <Toggle on={show.culture} onClick={() => toggle('culture')} icon="🎨" title="Museos y Mercados Icónicos" sub="Antropología, Casa Azul, Merced…" color="#ec4899" />
-                  <Toggle on={show.history} onClick={() => toggle('history')} icon={<History size={14} />} title="Mapas Históricos y Futuro" sub="1325 – 2500 (Línea de tiempo)" color="#3b82f6" />
-                  <Toggle on={show.population} onClick={() => toggle('population')} icon="👥" title="Densidad de Población 3D" sub="Evolución demográfica 1325–2500" color="#f43f5e" />
+                  <Toggle on={show.city} onClick={() => toggle('city')} onSolo={() => soloLayer('city')} isSolo={soloKey === 'city'} icon="🗺️" title="Suelo urbano" sub="Traza base de la CDMX" color="#94a3b8" />
+                  <Toggle on={show.buildings} onClick={() => toggle('buildings')} onSolo={() => soloLayer('buildings')} isSolo={soloKey === 'buildings'} icon={<Box size={14} />} title="Edificios" sub="Bloques urbanos por época" color="#a78bfa" />
+                  <Toggle on={show.monuments} onClick={() => toggle('monuments')} onSolo={() => soloLayer('monuments')} isSolo={soloKey === 'monuments'} icon={<Landmark size={14} />} title="Monumentos e Hitos" sub="Zócalo, Ángel, Torres, Estadios" color="#fbbf24" />
+                  <Toggle on={show.nature} onClick={() => toggle('nature')} onSolo={() => soloLayer('nature')} isSolo={soloKey === 'nature'} icon="🌲" title="Bosques, Parques y Lagos" sub="Chapultepec, Xochimilco, ríos" color="#22c55e" />
+                  <Toggle on={show.xochimilco} onClick={() => toggle('xochimilco')} onSolo={() => soloLayer('xochimilco')} isSolo={soloKey === 'xochimilco'} icon="🛶" title="Canales Xochimilco y Presas" sub="Evolución 1325–2500, presas y lagos" color="#0ea5e9" />
+                  <Toggle on={show.topography} onClick={() => toggle('topography')} onSolo={() => soloLayer('topography')} isSolo={soloKey === 'topography'} icon={<Mountain size={14} />} title="Topografía 3D + Volcanes" sub="Malla DEM, Ajusco, Popo e Izta" color="#34d399" />
+                  <Toggle on={show.xitle} onClick={() => toggle('xitle')} onSolo={() => soloLayer('xitle')} isSolo={soloKey === 'xitle'} icon="🌋" title="Derrame del Xitle (~250 d.C.)" sub="Pedregal de San Ángel / CU" color="#ea580c" />
+                  <Toggle on={show.subsidence} onClick={() => toggle('subsidence')} onSolo={() => soloLayer('subsidence')} isSolo={soloKey === 'subsidence'} icon="⬇️" title="Hundimientos (Subsidencia)" sub="Hasta 40 cm/año en zona lacustre" color="#e11d48" />
+                  <Toggle on={show.culture} onClick={() => toggle('culture')} onSolo={() => soloLayer('culture')} isSolo={soloKey === 'culture'} icon="🎨" title="Museos y Mercados Icónicos" sub="Antropología, Casa Azul, Merced…" color="#ec4899" />
+                  <Toggle on={show.history} onClick={() => toggle('history')} onSolo={() => soloLayer('history')} isSolo={soloKey === 'history'} icon={<History size={14} />} title="Mapas Históricos y Futuro" sub="1325 – 2500 (Línea de tiempo)" color="#3b82f6" />
+                  <Toggle on={show.population} onClick={() => toggle('population')} onSolo={() => soloLayer('population')} isSolo={soloKey === 'population'} icon="👥" title="Densidad de Población 3D" sub="Evolución demográfica 1325–2500" color="#f43f5e" />
                 </div>
               </div>
 
               <div>
                 <div className="section-title">Infraestructura y Territorio</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <Toggle on={show.bikes} onClick={() => toggle('bikes')} icon={<Bike size={14} />} title="Ciclovías" sub="Reforma, Insurgentes, Eje 7…" color="#84cc16" />
-                  <Toggle on={show.avenues} onClick={() => toggle('avenues')} icon="🛣️" title="Avenidas Principales" sub="Reforma, Insurgentes, Periférico…" color="#fbbf24" />
-                  <Toggle on={show.fiber} onClick={() => toggle('fiber')} icon="🌐" title="Red de Fibra Óptica" sub="Anillo metropolitano e IXP" color="#d946ef" />
-                  <Toggle on={show.antennas} onClick={() => toggle('antennas')} icon="📡" title="Antenas y Telecom" sub="Chiquihuite, WTC, Ajusco" color="#ef4444" />
-                  <Toggle on={show.power} onClick={() => toggle('power')} icon={<Zap size={14} />} title="Red Eléctrica (400 kV)" sub="Anillo de alta tensión" color="#facc15" />
-                  <Toggle on={show.seismic} onClick={() => toggle('seismic')} icon={<Activity size={14} />} title="Zonificación Sísmica" sub="Zona III Lago · Zona II Transición" color="#f97316" />
+                  <Toggle on={show.bikes} onClick={() => toggle('bikes')} onSolo={() => soloLayer('bikes')} isSolo={soloKey === 'bikes'} icon={<Bike size={14} />} title="Ciclovías" sub="Reforma, Insurgentes, Eje 7…" color="#84cc16" />
+                  <Toggle on={show.avenues} onClick={() => toggle('avenues')} onSolo={() => soloLayer('avenues')} isSolo={soloKey === 'avenues'} icon="🛣️" title="Avenidas Principales" sub="Reforma, Insurgentes, Periférico…" color="#fbbf24" />
+                  <Toggle on={show.fiber} onClick={() => toggle('fiber')} onSolo={() => soloLayer('fiber')} isSolo={soloKey === 'fiber'} icon="🌐" title="Red de Fibra Óptica" sub="Anillo metropolitano e IXP" color="#d946ef" />
+                  <Toggle on={show.antennas} onClick={() => toggle('antennas')} onSolo={() => soloLayer('antennas')} isSolo={soloKey === 'antennas'} icon="📡" title="Antenas y Telecom" sub="Chiquihuite, WTC, Ajusco" color="#ef4444" />
+                  <Toggle on={show.power} onClick={() => toggle('power')} onSolo={() => soloLayer('power')} isSolo={soloKey === 'power'} icon={<Zap size={14} />} title="Red Eléctrica (400 kV)" sub="Anillo de alta tensión" color="#facc15" />
+                  <Toggle on={show.seismic} onClick={() => toggle('seismic')} onSolo={() => soloLayer('seismic')} isSolo={soloKey === 'seismic'} icon={<Activity size={14} />} title="Zonificación Sísmica" sub="Zona III Lago · Zona II Transición" color="#f97316" />
                 </div>
               </div>
 
               <div>
                 <div className="section-title">Patrimonio Sacro y Memoria</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <Toggle on={show.churches} onClick={() => toggle('churches')} icon="⛪" title="Iglesias y Catedrales" sub="Catedral, Basílica, Santo Domingo…" color="#fef08a" />
-                  <Toggle on={show.cemeteries} onClick={() => toggle('cemeteries')} icon="🪦" title="Panteones Emblemáticos" sub="Dolores, San Fernando, Francés…" color="#c4b5fd" />
+                  <Toggle on={show.churches} onClick={() => toggle('churches')} onSolo={() => soloLayer('churches')} isSolo={soloKey === 'churches'} icon="⛪" title="Iglesias y Catedrales" sub="Catedral, Basílica, Santo Domingo…" color="#fef08a" />
+                  <Toggle on={show.cemeteries} onClick={() => toggle('cemeteries')} onSolo={() => soloLayer('cemeteries')} isSolo={soloKey === 'cemeteries'} icon="🪦" title="Panteones Emblemáticos" sub="Dolores, San Fernando, Francés…" color="#c4b5fd" />
                 </div>
               </div>
 
               <div>
                 <div className="section-title">Límites, Alcaldías y Demarcaciones</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <Toggle on={show.cdmxBorder} onClick={() => toggle('cdmxBorder')} icon="🚩" title="Límite de la CDMX" sub="Perímetro de la Ciudad de México" color="#f43f5e" />
-                  <Toggle on={show.alcaldias} onClick={() => toggle('alcaldias')} icon="🗺️" title="Alcaldías / Delegaciones (16)" sub="Delimitación y nombres" color="#a78bfa" />
-                  <Toggle on={show.colonias} onClick={() => toggle('colonias')} icon="📍" title="Colonias y Demarcaciones" sub="Polanco, Roma, Coyoacán, Santa Fe…" color="#38bdf8" />
-                  <Toggle on={show.senorios} onClick={() => toggle('senorios')} icon="🪶" title="Señoríos Prehispánicos" sub="Tenochtitlan, Tlacopan, Coyoacán…" color="#f59e0b" />
+                  <Toggle on={show.cdmxBorder} onClick={() => toggle('cdmxBorder')} onSolo={() => soloLayer('cdmxBorder')} isSolo={soloKey === 'cdmxBorder'} icon="🚩" title="Límite de la CDMX" sub="Perímetro de la Ciudad de México" color="#f43f5e" />
+                  <Toggle on={show.alcaldias} onClick={() => toggle('alcaldias')} onSolo={() => soloLayer('alcaldias')} isSolo={soloKey === 'alcaldias'} icon="🗺️" title="Alcaldías / Delegaciones (16)" sub="Delimitación y nombres" color="#a78bfa" />
+                  <Toggle on={show.colonias} onClick={() => toggle('colonias')} onSolo={() => soloLayer('colonias')} isSolo={soloKey === 'colonias'} icon="📍" title="Colonias y Demarcaciones" sub="Polanco, Roma, Coyoacán, Santa Fe…" color="#38bdf8" />
+                  <Toggle on={show.senorios} onClick={() => toggle('senorios')} onSolo={() => soloLayer('senorios')} isSolo={soloKey === 'senorios'} icon="🪶" title="Señoríos Prehispánicos" sub="Tenochtitlan, Tlacopan, Coyoacán…" color="#f59e0b" />
                 </div>
               </div>
 
               <div>
                 <div className="section-title">Subsuelo e Historia</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <Toggle on={show.archaeology} onClick={() => toggle('archaeology')} icon="🏺" title="Hallazgos INAH" sub="Ehécatl, Mamut, Templo Mayor" color="#f59e0b" />
-                  <Toggle on={show.lake} onClick={() => toggle('lake')} icon="〰️" title="Ríos entubados" sub="Viaducto, Churubusco, Consulado" color="#3b82f6" />
-                  <Toggle on={show.drainage} onClick={() => toggle('drainage')} icon="💧" title="Drenaje Profundo" sub="TEO · TEC · Interceptores" color="#06b6d4" />
+                  <Toggle on={show.archaeology} onClick={() => toggle('archaeology')} onSolo={() => soloLayer('archaeology')} isSolo={soloKey === 'archaeology'} icon="🏺" title="Hallazgos INAH" sub="Ehécatl, Mamut, Templo Mayor" color="#f59e0b" />
+                  <Toggle on={show.lake} onClick={() => toggle('lake')} onSolo={() => soloLayer('lake')} isSolo={soloKey === 'lake'} icon="〰️" title="Ríos entubados" sub="Viaducto, Churubusco, Consulado…" color="#3b82f6" />
+                  <Toggle on={show.drainage} onClick={() => toggle('drainage')} onSolo={() => soloLayer('drainage')} isSolo={soloKey === 'drainage'} icon="💧" title="Drenaje Profundo" sub="TEO · TEC · Interceptores" color="#06b6d4" />
                 </div>
               </div>
             </>
@@ -751,13 +799,15 @@ export default function App() {
               <div>
                 <div className="section-title">Sistemas de Transporte (Independientes)</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <Toggle on={show.metro} onClick={() => toggle('metro')} icon={<SystemLogo system="metro" size={22} fallbackText="M" color="#f04e98" />} title="Metro CDMX" sub="12 líneas · 195 estaciones" color="#f04e98" />
-                  <Toggle on={show.terminals} onClick={() => toggle('terminals')} icon="✈️" title="Aeropuertos, Centrales y Trenes" sub="AICM, AIFA, TAPO, Norte, El Insurgente" color="#38bdf8" />
+                  <Toggle on={show.metro} onClick={() => toggle('metro')} onSolo={() => soloLayer('metro')} isSolo={soloKey === 'metro'} icon={<SystemLogo system="metro" size={22} fallbackText="M" color="#f04e98" />} title="Metro CDMX" sub="12 líneas · 195 estaciones" color="#f04e98" />
+                  <Toggle on={show.terminals} onClick={() => toggle('terminals')} onSolo={() => soloLayer('terminals')} isSolo={soloKey === 'terminals'} icon="✈️" title="Aeropuertos, Centrales y Trenes" sub="AICM, AIFA, TAPO, Norte, El Insurgente" color="#38bdf8" />
                   {Object.entries(TRANSIT_SYSTEMS).map(([k, s]) => (
                     <Toggle
                       key={k}
                       on={!!visibleSystems[k]}
-                      onClick={() => setVisibleSystems((prev) => ({ ...prev, [k]: !prev[k] }))}
+                      onClick={() => { setSoloKey(null); setVisibleSystems((prev) => ({ ...prev, [k]: !prev[k] })); }}
+                      onSolo={() => soloLayer(k)}
+                      isSolo={soloKey === k}
                       icon={<SystemLogo system={k} size={22} fallbackText={s.short} color={s.color} />}
                       title={s.name}
                       sub={`${TRANSIT_LINES.filter((t) => t.system === k).length} rutas`}
