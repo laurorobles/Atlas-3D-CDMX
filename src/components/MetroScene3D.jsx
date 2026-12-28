@@ -1063,6 +1063,7 @@ export default function MetroScene3D(props) {
     // ======================================================== CHURCHES & CATHEDRALS
     const churchesGroup = new THREE.Group();
     scene.add(churchesGroup);
+    const churchEntries = [];
     CHURCHES_CATHEDRALS.forEach((ch) => {
       const { x, z } = geoToWorld(ch.lat, ch.lon);
       const spire = new THREE.Mesh(
@@ -1070,14 +1071,17 @@ export default function MetroScene3D(props) {
         new THREE.MeshStandardMaterial({ color: '#fef08a', emissive: '#ca8a04', emissiveIntensity: 0.65 })
       );
       spire.position.set(x, 1.1, z);
+      const yr = parseInt(ch.year, 10) || 1600;
       spire.userData.marker = { markerType: 'church', name: ch.name, year: ch.year, description: ch.desc, icon: '⛪', lat: ch.lat, lon: ch.lon, x, z, depthY: 1.1 };
       churchesGroup.add(spire);
+      churchEntries.push({ mesh: spire, yearBuilt: yr });
       interactables.push(spire);
     });
 
     // ======================================================== CEMETERIES (PANTEONES)
     const cemeteriesGroup = new THREE.Group();
     scene.add(cemeteriesGroup);
+    const cemeteryEntries = [];
     CEMETERIES_DATA.forEach((cem) => {
       const { x, z } = geoToWorld(cem.lat, cem.lon);
       const stone = new THREE.Mesh(
@@ -1085,8 +1089,10 @@ export default function MetroScene3D(props) {
         new THREE.MeshStandardMaterial({ color: '#c4b5fd', emissive: '#7c3aed', emissiveIntensity: 0.55 })
       );
       stone.position.set(x, 0.68, z);
+      const yr = parseInt(cem.year, 10) || 1850;
       stone.userData.marker = { markerType: 'cemetery', name: cem.name, year: cem.year, description: cem.desc, icon: '🪦', lat: cem.lat, lon: cem.lon, x, z, depthY: 0.7 };
       cemeteriesGroup.add(stone);
+      cemeteryEntries.push({ mesh: stone, yearBuilt: yr });
       interactables.push(stone);
     });
 
@@ -1514,28 +1520,36 @@ export default function MetroScene3D(props) {
       });
       const era = HISTORICAL_ERAS[S.eraIndex] || HISTORICAL_ERAS[HISTORICAL_ERAS.length - 1];
       const isHistoricalMode = !!S.showHistory && era.year < 2026;
+      const yr = isHistoricalMode ? era.year : 2026;
 
+      // Strict chronological filtering: only show elements that existed in `yr`!
       cityBase.visible = S.showCity && op > 0.02;
       buildingsGroup.visible = S.showBuildings && op > 0.02 && !isHistoricalMode;
       monumentsGroup.visible = S.showMonuments;
       monumentEntries.forEach(({ mesh, yearBuilt }) => {
-        mesh.visible = !isHistoricalMode || era.year >= yearBuilt;
+        mesh.visible = !isHistoricalMode || yr >= yearBuilt;
       });
       natureGroup.visible = S.showNature;
       topoGroup.visible = S.showTopography;
       topoGroup.scale.y = S.topoExaggeration || 1.5;
       xitleGroup.visible = !!S.showXitle;
-      subsidenceGroup.visible = !!S.showSubsidence;
-      cultureGroup.visible = !!S.showCulture;
-      cdmxBorderGroup.visible = !!S.showCdmxBorder;
-      alcaldiasGroup.visible = !!S.showAlcaldias;
-      senoriosGroup.visible = !!S.showSenorios;
-      avenuesGroup.visible = !!S.showAvenues;
-      fiberGroup.visible = !!S.showFiber;
-      churchesGroup.visible = !!S.showChurches;
-      cemeteriesGroup.visible = !!S.showCemeteries;
-      coloniasGroup.visible = !!S.showColonias;
-      terminalsGroup.visible = !!S.showTerminals;
+      subsidenceGroup.visible = !!S.showSubsidence && yr >= 1950;
+      cultureGroup.visible = !!S.showCulture && yr >= 1950;
+      cdmxBorderGroup.visible = !!S.showCdmxBorder && yr >= 1950;
+      alcaldiasGroup.visible = !!S.showAlcaldias && yr >= 1950;
+      senoriosGroup.visible = !!S.showSenorios || (isHistoricalMode && yr <= 1628);
+      avenuesGroup.visible = !!S.showAvenues && yr >= 1950;
+      fiberGroup.visible = !!S.showFiber && yr >= 2000;
+      churchesGroup.visible = !!S.showChurches && yr >= 1522;
+      churchEntries.forEach(({ mesh, yearBuilt }) => {
+        mesh.visible = !isHistoricalMode || yr >= yearBuilt;
+      });
+      cemeteriesGroup.visible = !!S.showCemeteries && yr >= 1832;
+      cemeteryEntries.forEach(({ mesh, yearBuilt }) => {
+        mesh.visible = !isHistoricalMode || yr >= yearBuilt;
+      });
+      coloniasGroup.visible = !!S.showColonias && yr >= 1950;
+      terminalsGroup.visible = !!S.showTerminals && yr >= 1950;
       xochimilcoGroup.visible = !!S.showXochimilco;
       const xScale = XOCHIMILCO_ERA_SCALES[era.year] || XOCHIMILCO_ERA_SCALES[2026];
       xochLakeMesh.scale.set(xScale.scale * 1.35, xScale.scale, 1);
@@ -1571,16 +1585,16 @@ export default function MetroScene3D(props) {
         scene.fog.color.set(targetBg);
       }
       Object.entries(transitSystemGroups).forEach(([sysKey, grp]) => {
-        grp.visible = !!S.visibleSystems?.[sysKey];
+        grp.visible = !!S.visibleSystems?.[sysKey] && yr >= 1980;
       });
-      pipedGroup.visible = S.showLake;
-      deepGroup.visible = S.showDrainage;
-      archGroup.visible = S.showArchaeology;
-      bikeGroup.visible = S.showBikes;
-      antennaGroup.visible = S.showAntennas;
+      pipedGroup.visible = S.showLake && yr >= 1950;
+      deepGroup.visible = S.showDrainage && yr >= 1975;
+      archGroup.visible = S.showArchaeology && yr >= 1967;
+      bikeGroup.visible = S.showBikes && yr >= 2000;
+      antennaGroup.visible = S.showAntennas && yr >= 1950;
       seismicGroup.visible = S.showSeismic;
-      powerGroup.visible = S.showPower;
-      ecobiciGroup.visible = S.showEcobici;
+      powerGroup.visible = S.showPower && yr >= 1950;
+      ecobiciGroup.visible = S.showEcobici && yr >= 2010;
 
       // Historical Era Onion & Era City Replacement
       historyGroup.visible = !!S.showHistory;
@@ -1588,12 +1602,12 @@ export default function MetroScene3D(props) {
       histLakeMat.opacity = era.lakeOpacity;
       histLakeMesh.scale.set(era.lakeScale, era.lakeScale, 1);
       calzadasGroup.visible = S.showHistory && !!era.showCalzadas;
-      Object.entries(eraCityGroups).forEach(([yr, grp]) => {
-        grp.visible = isHistoricalMode && S.showBuildings && Number(yr) === era.year;
+      Object.entries(eraCityGroups).forEach(([yKey, grp]) => {
+        grp.visible = isHistoricalMode && S.showBuildings && Number(yKey) === era.year;
       });
 
-      // Metro lines
-      metroGroup.visible = !!S.showMetro;
+      // Metro lines (inaugurated in 1969!)
+      metroGroup.visible = !!S.showMetro && yr >= 1969;
       lineGroups.forEach((g, id) => (g.visible = !!S.visibleLines[id]));
       stationMeshes.forEach((m) => (m.visible = m.userData.marker.lines.some((l) => S.visibleLines[l.id])));
 
