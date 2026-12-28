@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
 import {
-  Layers, Search, X, Compass, Camera, Train, Radio, Eye, EyeOff, Box, Landmark, Bike, Zap, Activity, Wind, RotateCcw, Mountain, History, Music, BookOpen, ExternalLink, Sun, Moon, Route, SlidersHorizontal, Plus, Minus, Download, Ghost,
+  Layers, Search, X, Compass, Camera, Train, Radio, Eye, EyeOff, Box, Landmark, Bike, Zap, Activity, Wind, RotateCcw, Mountain, History, Music, BookOpen, ExternalLink, Sun, Moon, Route, SlidersHorizontal, Plus, Minus, Download, Ghost, ChevronDown, ChevronRight, Sparkles,
 } from 'lucide-react';
 import MetroScene3D from './components/MetroScene3D.jsx';
 import { OfficialStationBadge, SystemLogo, getStationIconClass } from './components/OfficialIcons.jsx';
@@ -163,6 +163,65 @@ export default function App() {
   const [show, setShow] = useState(DEFAULT_SHOW);
   const [visibleSystems, setVisibleSystems] = useState(DEFAULT_SYSTEMS);
   const [soloKey, setSoloKey] = useState(null);
+  const [openGroups, setOpenGroups] = useState({
+    surface: true,
+    infra: false,
+    heritage: false,
+    limits: false,
+    subsoil: true,
+  });
+
+  const toggleGroup = (g) => setOpenGroups((prev) => ({ ...prev, [g]: !prev[g] }));
+
+  const applyScenePreset = (presetId) => {
+    setSoloKey(null);
+    const allOff = Object.fromEntries(Object.keys(DEFAULT_SHOW).map((k) => [k, false]));
+    const sysOff = Object.fromEntries(Object.keys(DEFAULT_SYSTEMS).map((k) => [k, false]));
+    const findEra = (yr) => {
+      const idx = HISTORICAL_ERAS.findIndex((e) => e.year === yr);
+      return idx >= 0 ? idx : TODAY_ERA_INDEX;
+    };
+
+    if (presetId === 'subsuelo') {
+      setEraIndex(TODAY_ERA_INDEX);
+      setCityOpacity(25);
+      setShow({ ...allOff, city: true, metro: true, trains: true, drainage: true, archaeology: true, lake: true });
+      setVisibleSystems(sysOff);
+      setCameraPreset({ name: 'underground', ts: Date.now() });
+    } else if (presetId === 'tenochtitlan') {
+      setEraIndex(findEra(1519));
+      setCityOpacity(90);
+      setShow({ ...allOff, city: true, buildings: true, monuments: true, nature: true, xochimilco: true, topography: true, history: true, senorios: true, xitle: true });
+      setVisibleSystems(sysOff);
+      setCameraPreset({ name: 'isometric', ts: Date.now() });
+    } else if (presetId === 'nocturna') {
+      setEraIndex(TODAY_ERA_INDEX);
+      setLightMode(false);
+      setCityOpacity(92);
+      setGlow(75);
+      setShow({ ...DEFAULT_SHOW, fiber: true, avenues: true, antennas: true, monuments: true, buildings: true, metro: true, trains: true });
+      setVisibleSystems(DEFAULT_SYSTEMS);
+      setCameraPreset({ name: 'centro', ts: Date.now() });
+    } else if (presetId === 'futuro2100') {
+      setEraIndex(findEra(2100));
+      setCityOpacity(75);
+      setShow({ ...allOff, city: true, buildings: true, topography: true, xochimilco: true, history: true, future: true, population: true, metro: true, trains: true });
+      setVisibleSystems(DEFAULT_SYSTEMS);
+      setCameraPreset({ name: 'isometric', ts: Date.now() });
+    } else if (presetId === 'futuro2500') {
+      setEraIndex(findEra(2500));
+      setCityOpacity(65);
+      setShow({ ...allOff, city: true, topography: true, nature: true, xochimilco: true, history: true, future: true });
+      setVisibleSystems(sysOff);
+      setCameraPreset({ name: 'isometric', ts: Date.now() });
+    } else if (presetId === 'demografia') {
+      setEraIndex(TODAY_ERA_INDEX);
+      setCityOpacity(55);
+      setShow({ ...allOff, city: true, population: true, alcaldias: true, cdmxBorder: true, history: true });
+      setVisibleSystems(sysOff);
+      setCameraPreset({ name: 'isometric', ts: Date.now() });
+    }
+  };
 
   const soloLayer = (key) => {
     if (soloKey === key) {
@@ -696,10 +755,74 @@ export default function App() {
         </div>
 
         <div className="panel-body">
+          {/* Active Solo Banner */}
+          {soloKey && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '7px 10px',
+                borderRadius: 10,
+                background: 'rgba(251, 191, 36, 0.16)',
+                border: '1px solid rgba(251, 191, 36, 0.45)',
+                fontSize: 11.5,
+                color: '#fde047',
+                fontWeight: 600,
+              }}
+            >
+              <span>Modo Solo: <b>{soloKey}</b></span>
+              <button
+                onClick={() => soloLayer(soloKey)}
+                style={{ background: 'none', border: 'none', color: '#fff', fontWeight: 700, cursor: 'pointer', fontSize: 11 }}
+              >
+                Salir ✕
+              </button>
+            </div>
+          )}
+
           {tab === 'capas' && (
             <>
+              {/* Quick Scene Presets */}
               <div>
-                <div className="section-title">Superficie y Ciudad</div>
+                <div className="section-title" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <Sparkles size={11} color="#fbbf24" /> Presets Rápidos (1 clic)
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 5 }}>
+                  {[
+                    ['subsuelo', '🚇 Subsuelo'],
+                    ['tenochtitlan', '🛕 1519'],
+                    ['nocturna', '🌆 Neón'],
+                    ['futuro2100', '🌿 2100'],
+                    ['futuro2500', '🛸 2500'],
+                    ['demografia', '👥 Población'],
+                  ].map(([id, label]) => (
+                    <button
+                      key={id}
+                      onClick={() => applyScenePreset(id)}
+                      style={{
+                        padding: '6px 4px',
+                        borderRadius: 8,
+                        border: '1px solid var(--line)',
+                        background: 'rgba(255,255,255,0.04)',
+                        color: '#e2e8f0',
+                        fontSize: 11,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <button className="section-title" onClick={() => toggleGroup('surface')} style={{ width: '100%', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+                  <span>Superficie y Ciudad</span>
+                  {openGroups.surface ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                </button>
+                {openGroups.surface && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   <Toggle on={show.city} onClick={() => toggle('city')} onSolo={() => soloLayer('city')} isSolo={soloKey === 'city'} icon="🗺️" title="Suelo urbano" sub="Traza base de la CDMX" color="#94a3b8" />
                   <Toggle on={show.buildings} onClick={() => toggle('buildings')} onSolo={() => soloLayer('buildings')} isSolo={soloKey === 'buildings'} icon={<Box size={14} />} title="Edificios" sub="Bloques urbanos por época" color="#a78bfa" />
@@ -714,10 +837,15 @@ export default function App() {
                   <Toggle on={show.future} onClick={() => toggle('future')} onSolo={() => soloLayer('future')} isSolo={soloKey === 'future'} icon="🛸" title="Futuro (Anillo Aéreo / Arcologías)" sub="Plan Maestro 2050, 2100, 2200 y 2500" color="#2dd4bf" />
                   <Toggle on={show.population} onClick={() => toggle('population')} onSolo={() => soloLayer('population')} isSolo={soloKey === 'population'} icon="👥" title="Densidad de Población 3D" sub="Evolución demográfica 1325–2500" color="#f43f5e" />
                 </div>
+                )}
               </div>
 
               <div>
-                <div className="section-title">Infraestructura y Territorio</div>
+                <button className="section-title" onClick={() => toggleGroup('infra')} style={{ width: '100%', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+                  <span>Infraestructura y Territorio</span>
+                  {openGroups.infra ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                </button>
+                {openGroups.infra && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   <Toggle on={show.bikes} onClick={() => toggle('bikes')} onSolo={() => soloLayer('bikes')} isSolo={soloKey === 'bikes'} icon={<Bike size={14} />} title="Ciclovías" sub="Reforma, Insurgentes, Eje 7…" color="#84cc16" />
                   <Toggle on={show.avenues} onClick={() => toggle('avenues')} onSolo={() => soloLayer('avenues')} isSolo={soloKey === 'avenues'} icon="🛣️" title="Avenidas Principales" sub="Reforma, Insurgentes, Periférico…" color="#fbbf24" />
@@ -726,33 +854,49 @@ export default function App() {
                   <Toggle on={show.power} onClick={() => toggle('power')} onSolo={() => soloLayer('power')} isSolo={soloKey === 'power'} icon={<Zap size={14} />} title="Red Eléctrica (400 kV)" sub="Anillo de alta tensión" color="#facc15" />
                   <Toggle on={show.seismic} onClick={() => toggle('seismic')} onSolo={() => soloLayer('seismic')} isSolo={soloKey === 'seismic'} icon={<Activity size={14} />} title="Zonificación Sísmica" sub="Zona III Lago · Zona II Transición" color="#f97316" />
                 </div>
+                )}
               </div>
 
               <div>
-                <div className="section-title">Patrimonio Sacro y Memoria</div>
+                <button className="section-title" onClick={() => toggleGroup('heritage')} style={{ width: '100%', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+                  <span>Patrimonio Sacro y Memoria</span>
+                  {openGroups.heritage ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                </button>
+                {openGroups.heritage && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   <Toggle on={show.churches} onClick={() => toggle('churches')} onSolo={() => soloLayer('churches')} isSolo={soloKey === 'churches'} icon="⛪" title="Iglesias y Catedrales" sub="Catedral, Basílica, Santo Domingo…" color="#fef08a" />
                   <Toggle on={show.cemeteries} onClick={() => toggle('cemeteries')} onSolo={() => soloLayer('cemeteries')} isSolo={soloKey === 'cemeteries'} icon="🪦" title="Panteones Emblemáticos" sub="Dolores, San Fernando, Francés…" color="#c4b5fd" />
                 </div>
+                )}
               </div>
 
               <div>
-                <div className="section-title">Límites, Alcaldías y Demarcaciones</div>
+                <button className="section-title" onClick={() => toggleGroup('limits')} style={{ width: '100%', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+                  <span>Límites, Alcaldías y Demarcaciones</span>
+                  {openGroups.limits ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                </button>
+                {openGroups.limits && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   <Toggle on={show.cdmxBorder} onClick={() => toggle('cdmxBorder')} onSolo={() => soloLayer('cdmxBorder')} isSolo={soloKey === 'cdmxBorder'} icon="🚩" title="Límite de la CDMX" sub="Perímetro de la Ciudad de México" color="#f43f5e" />
                   <Toggle on={show.alcaldias} onClick={() => toggle('alcaldias')} onSolo={() => soloLayer('alcaldias')} isSolo={soloKey === 'alcaldias'} icon="🗺️" title="Alcaldías / Delegaciones (16)" sub="Delimitación y nombres" color="#a78bfa" />
                   <Toggle on={show.colonias} onClick={() => toggle('colonias')} onSolo={() => soloLayer('colonias')} isSolo={soloKey === 'colonias'} icon="📍" title="Colonias y Demarcaciones" sub="Polanco, Roma, Coyoacán, Santa Fe…" color="#38bdf8" />
                   <Toggle on={show.senorios} onClick={() => toggle('senorios')} onSolo={() => soloLayer('senorios')} isSolo={soloKey === 'senorios'} icon="🪶" title="Señoríos Prehispánicos" sub="Tenochtitlan, Tlacopan, Coyoacán…" color="#f59e0b" />
                 </div>
+                )}
               </div>
 
               <div>
-                <div className="section-title">Subsuelo e Historia</div>
+                <button className="section-title" onClick={() => toggleGroup('subsoil')} style={{ width: '100%', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+                  <span>Subsuelo e Historia</span>
+                  {openGroups.subsoil ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                </button>
+                {openGroups.subsoil && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   <Toggle on={show.archaeology} onClick={() => toggle('archaeology')} onSolo={() => soloLayer('archaeology')} isSolo={soloKey === 'archaeology'} icon="🏺" title="Hallazgos INAH" sub="Ehécatl, Mamut, Templo Mayor" color="#f59e0b" />
                   <Toggle on={show.lake} onClick={() => toggle('lake')} onSolo={() => soloLayer('lake')} isSolo={soloKey === 'lake'} icon="〰️" title="Ríos entubados" sub="Viaducto, Churubusco, Consulado…" color="#3b82f6" />
                   <Toggle on={show.drainage} onClick={() => toggle('drainage')} onSolo={() => soloLayer('drainage')} isSolo={soloKey === 'drainage'} icon="💧" title="Drenaje Profundo" sub="TEO · TEC · Interceptores" color="#06b6d4" />
                 </div>
+                )}
               </div>
             </>
           )}
