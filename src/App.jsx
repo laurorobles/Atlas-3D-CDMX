@@ -13,6 +13,9 @@ import { TRANSIT_LINES, TRANSIT_SYSTEMS, LINE_HEADWAYS_MIN } from './data/transi
 import {
   HISTORICAL_ERAS, MONUMENTS_DATA, BIKE_LANES, ANTENNAS_DATA, POWER_GRID,
 } from './data/historyLayersData.js';
+import {
+  MAJOR_AVENUES, FIBER_OPTIC_NETWORK, CHURCHES_CATHEDRALS, CEMETERIES_DATA,
+} from './data/urbanLayersData.js';
 
 const fmtTime = (s) => {
   const h = Math.floor(s / 3600) % 24;
@@ -124,6 +127,11 @@ export default function App() {
     cdmxBorder: true,
     alcaldias: false,
     senorios: false,
+    colonias: false,
+    avenues: true,
+    fiber: false,
+    churches: false,
+    cemeteries: false,
   };
   const DEFAULT_SYSTEMS = {
     metrobus: true,
@@ -281,7 +289,19 @@ export default function App() {
         icon: tl.system === 'cablebus' ? '🚡' : tl.system === 'metrobus' ? '🚌' : tl.system === 'trolebus' ? '🚎' : '🚆',
       }));
     });
-    return [...st, ...mon, ...arch, ...dr, ...ants, ...bikes, ...nat, ...tr];
+    const avs = MAJOR_AVENUES.map((a) => ({
+      markerType: 'avenue', name: a.name, length: a.length, description: a.desc, icon: '🛣️', lat: a.points[0][0], lon: a.points[0][1], ...geoToWorld(a.points[0][0], a.points[0][1]), depthY: 0.2,
+    }));
+    const fib = FIBER_OPTIC_NETWORK.nodes.map((f) => ({
+      markerType: 'fiber', name: f.name, description: f.desc, icon: '🌐', lat: f.lat, lon: f.lon, ...geoToWorld(f.lat, f.lon), depthY: -0.4,
+    }));
+    const chs = CHURCHES_CATHEDRALS.map((c) => ({
+      markerType: 'church', name: c.name, year: c.year, description: c.desc, icon: '⛪', lat: c.lat, lon: c.lon, ...geoToWorld(c.lat, c.lon), depthY: 1.1,
+    }));
+    const cems = CEMETERIES_DATA.map((c) => ({
+      markerType: 'cemetery', name: c.name, year: c.year, description: c.desc, icon: '🪦', lat: c.lat, lon: c.lon, ...geoToWorld(c.lat, c.lon), depthY: 0.7,
+    }));
+    return [...st, ...mon, ...arch, ...dr, ...ants, ...bikes, ...avs, ...fib, ...chs, ...cems, ...nat, ...tr];
   }, []);
 
   const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -365,6 +385,11 @@ export default function App() {
         showCdmxBorder={show.cdmxBorder}
         showAlcaldias={show.alcaldias}
         showSenorios={show.senorios}
+        showColonias={show.colonias}
+        showAvenues={show.avenues}
+        showFiber={show.fiber}
+        showChurches={show.churches}
+        showCemeteries={show.cemeteries}
         ecobiciStations={ecobiciStations}
         timeScale={timeScale}
         simJump={simJump}
@@ -534,6 +559,8 @@ export default function App() {
                 <div className="section-title">Infraestructura y Territorio</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   <Toggle on={show.bikes} onClick={() => toggle('bikes')} icon={<Bike size={14} />} title="Ciclovías" sub="Reforma, Insurgentes, Eje 7…" color="#84cc16" />
+                  <Toggle on={show.avenues} onClick={() => toggle('avenues')} icon="🛣️" title="Avenidas Principales" sub="Reforma, Insurgentes, Periférico…" color="#fbbf24" />
+                  <Toggle on={show.fiber} onClick={() => toggle('fiber')} icon="🌐" title="Red de Fibra Óptica" sub="Anillo metropolitano e IXP" color="#d946ef" />
                   <Toggle on={show.antennas} onClick={() => toggle('antennas')} icon="📡" title="Antenas y Telecom" sub="Chiquihuite, WTC, Ajusco" color="#ef4444" />
                   <Toggle on={show.power} onClick={() => toggle('power')} icon={<Zap size={14} />} title="Red Eléctrica (400 kV)" sub="Anillo de alta tensión" color="#facc15" />
                   <Toggle on={show.seismic} onClick={() => toggle('seismic')} icon={<Activity size={14} />} title="Zonificación Sísmica" sub="Zona III Lago · Zona II Transición" color="#f97316" />
@@ -541,10 +568,19 @@ export default function App() {
               </div>
 
               <div>
-                <div className="section-title">Límites Políticos y Señoríos</div>
+                <div className="section-title">Patrimonio Sacro y Memoria</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <Toggle on={show.churches} onClick={() => toggle('churches')} icon="⛪" title="Iglesias y Catedrales" sub="Catedral, Basílica, Santo Domingo…" color="#fef08a" />
+                  <Toggle on={show.cemeteries} onClick={() => toggle('cemeteries')} icon="🪦" title="Panteones Emblemáticos" sub="Dolores, San Fernando, Francés…" color="#c4b5fd" />
+                </div>
+              </div>
+
+              <div>
+                <div className="section-title">Límites, Alcaldías y Demarcaciones</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   <Toggle on={show.cdmxBorder} onClick={() => toggle('cdmxBorder')} icon="🚩" title="Límite de la CDMX" sub="Perímetro de la Ciudad de México" color="#f43f5e" />
-                  <Toggle on={show.alcaldias} onClick={() => toggle('alcaldias')} icon="🗺️" title="Alcaldías (16)" sub="Delimitación y nombres" color="#a78bfa" />
+                  <Toggle on={show.alcaldias} onClick={() => toggle('alcaldias')} icon="🗺️" title="Alcaldías / Delegaciones (16)" sub="Delimitación y nombres" color="#a78bfa" />
+                  <Toggle on={show.colonias} onClick={() => toggle('colonias')} icon="📍" title="Colonias y Demarcaciones" sub="Polanco, Roma, Coyoacán, Santa Fe…" color="#38bdf8" />
                   <Toggle on={show.senorios} onClick={() => toggle('senorios')} icon="🪶" title="Señoríos Prehispánicos" sub="Tenochtitlan, Tlacopan, Coyoacán…" color="#f59e0b" />
                 </div>
               </div>

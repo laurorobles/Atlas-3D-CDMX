@@ -35,6 +35,14 @@ import {
 } from '../data/topographyData.js';
 import { MAP_CENTER, MAP_SCALE } from '../data/metroData.js';
 import { CDMX_PERIMETER, ALCALDIAS_DATA, SENORIOS_BOUNDARIES } from '../data/boundariesData.js';
+import {
+  MAJOR_AVENUES,
+  FIBER_OPTIC_NETWORK,
+  EXTRA_RIVERS,
+  CHURCHES_CATHEDRALS,
+  CEMETERIES_DATA,
+  COLONIAS_DATA,
+} from '../data/urbanLayersData.js';
 
 const KM_PER_UNIT = 111.2 / 360;
 const SLAB = 136;
@@ -842,12 +850,111 @@ export default function MetroScene3D(props) {
       }
     });
 
+    // ======================================================== MAJOR AVENUES
+    const avenuesGroup = new THREE.Group();
+    scene.add(avenuesGroup);
+    MAJOR_AVENUES.forEach((av) => {
+      const pts = av.points.map(([la, lo]) => toV(la, lo, 0.14));
+      const tube = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.16, 6, false),
+        new THREE.MeshStandardMaterial({ color: av.color, emissive: av.color, emissiveIntensity: 0.55 })
+      );
+      tube.userData.marker = {
+        markerType: 'avenue',
+        name: av.name,
+        length: av.length,
+        description: av.desc,
+        icon: '🛣️',
+        lat: av.points[0][0],
+        lon: av.points[0][1],
+        x: pts[0].x,
+        z: pts[0].z,
+        depthY: 0.2,
+      };
+      avenuesGroup.add(tube);
+      interactables.push(tube);
+    });
+
+    // ======================================================== FIBER OPTIC NETWORK (METROPOLITAN RINGS + PULSES)
+    const fiberGroup = new THREE.Group();
+    scene.add(fiberGroup);
+    const fiberPulses = [];
+    FIBER_OPTIC_NETWORK.rings.forEach((ring) => {
+      const pts = ring.map(([la, lo]) => toV(la, lo, -0.45));
+      const curve = new THREE.CatmullRomCurve3(pts);
+      fiberGroup.add(
+        new THREE.Mesh(
+          new THREE.TubeGeometry(curve, 90, 0.1, 6, false),
+          new THREE.MeshStandardMaterial({ color: '#d946ef', emissive: '#c026d3', emissiveIntensity: 1.2 })
+        )
+      );
+      for (let i = 0; i < 6; i++) {
+        const p = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), new THREE.MeshBasicMaterial({ color: '#fdf4ff' }));
+        fiberGroup.add(p);
+        fiberPulses.push({ m: p, curve, t: i / 6 });
+      }
+    });
+    FIBER_OPTIC_NETWORK.nodes.forEach((nd) => {
+      const v = toV(nd.lat, nd.lon, -0.45);
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(0.75, 0.75, 0.75),
+        new THREE.MeshStandardMaterial({ color: '#e879f9', emissive: '#a21caf', emissiveIntensity: 0.9 })
+      );
+      box.position.copy(v);
+      box.userData.marker = { markerType: 'fiber', name: nd.name, description: nd.desc, icon: '🌐', lat: nd.lat, lon: nd.lon, x: v.x, z: v.z, depthY: -0.4 };
+      fiberGroup.add(box);
+      interactables.push(box);
+    });
+
+    // ======================================================== CHURCHES & CATHEDRALS
+    const churchesGroup = new THREE.Group();
+    scene.add(churchesGroup);
+    CHURCHES_CATHEDRALS.forEach((ch) => {
+      const { x, z } = geoToWorld(ch.lat, ch.lon);
+      const spire = new THREE.Mesh(
+        new THREE.ConeGeometry(0.45, 2.2, 6),
+        new THREE.MeshStandardMaterial({ color: '#fef08a', emissive: '#ca8a04', emissiveIntensity: 0.65 })
+      );
+      spire.position.set(x, 1.1, z);
+      spire.userData.marker = { markerType: 'church', name: ch.name, year: ch.year, description: ch.desc, icon: '⛪', lat: ch.lat, lon: ch.lon, x, z, depthY: 1.1 };
+      churchesGroup.add(spire);
+      interactables.push(spire);
+    });
+
+    // ======================================================== CEMETERIES (PANTEONES)
+    const cemeteriesGroup = new THREE.Group();
+    scene.add(cemeteriesGroup);
+    CEMETERIES_DATA.forEach((cem) => {
+      const { x, z } = geoToWorld(cem.lat, cem.lon);
+      const stone = new THREE.Mesh(
+        new THREE.BoxGeometry(0.65, 1.35, 0.32),
+        new THREE.MeshStandardMaterial({ color: '#c4b5fd', emissive: '#7c3aed', emissiveIntensity: 0.55 })
+      );
+      stone.position.set(x, 0.68, z);
+      stone.userData.marker = { markerType: 'cemetery', name: cem.name, year: cem.year, description: cem.desc, icon: '🪦', lat: cem.lat, lon: cem.lon, x, z, depthY: 0.7 };
+      cemeteriesGroup.add(stone);
+      interactables.push(stone);
+    });
+
+    // ======================================================== COLONIAS / DEMARCACIONES
+    const coloniasGroup = new THREE.Group();
+    scene.add(coloniasGroup);
+    COLONIAS_DATA.forEach((colItem) => {
+      const { x, z } = geoToWorld(colItem.lat, colItem.lon);
+      const lbl = makeLabelSprite(colItem.name, '#e2e8f0', 'rgba(15, 23, 42, 0.78)');
+      lbl.scale.multiplyScalar(0.5);
+      lbl.position.set(x, 2.4, z);
+      coloniasGroup.add(lbl);
+    });
+
     // ======================================================== PIPED RIVERS
     const pipedGroup = new THREE.Group();
     scene.add(pipedGroup);
     const pipedMat = new THREE.MeshStandardMaterial({ color: '#60a5fa', emissive: '#2563eb', emissiveIntensity: 0.8, transparent: true, opacity: 0.85 });
-    PIPED_RIVERS.forEach((r) => {
-      const pts = r.points.map((p) => toV(p.lat, p.lon, -1.0));
+    [...PIPED_RIVERS, ...EXTRA_RIVERS].forEach((r) => {
+      const pts = r.points.map((p) => (Array.isArray(p) ? toV(p[0], p[1], -1.0) : toV(p.lat, p.lon, -1.0)));
+      const lat0 = Array.isArray(r.points[0]) ? r.points[0][0] : r.points[0].lat;
+      const lon0 = Array.isArray(r.points[0]) ? r.points[0][1] : r.points[0].lon;
       const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.2, 8, false), pipedMat);
       m.userData.marker = {
         markerType: 'nature',
@@ -855,8 +962,8 @@ export default function MetroScene3D(props) {
         name: r.name,
         subtitle: 'Río entubado',
         description: 'Río entubado en el siglo XX que corre hoy bajo la avenida.',
-        lat: r.points[0].lat,
-        lon: r.points[0].lon,
+        lat: lat0,
+        lon: lon0,
         x: pts[0].x,
         z: pts[0].z,
         depthY: -1,
@@ -1223,6 +1330,11 @@ export default function MetroScene3D(props) {
       cdmxBorderGroup.visible = !!S.showCdmxBorder;
       alcaldiasGroup.visible = !!S.showAlcaldias;
       senoriosGroup.visible = !!S.showSenorios;
+      avenuesGroup.visible = !!S.showAvenues;
+      fiberGroup.visible = !!S.showFiber;
+      churchesGroup.visible = !!S.showChurches;
+      cemeteriesGroup.visible = !!S.showCemeteries;
+      coloniasGroup.visible = !!S.showColonias;
 
       // Day / Night Museum Mode
       const targetBg = S.lightMode ? '#dbe4f0' : '#070b14';
@@ -1323,8 +1435,9 @@ export default function MetroScene3D(props) {
         });
       }
 
-      // Water flow & archaeology
+      // Water flow, fiber pulses & archaeology
       if (deepGroup.visible) pulses.forEach((p) => { p.t = (p.t + dt * 0.06) % 1; p.curve.getPointAt(p.t, p.m.position); });
+      if (fiberGroup.visible) fiberPulses.forEach((p) => { p.t = (p.t + dt * 0.12) % 1; p.curve.getPointAt(p.t, p.m.position); });
       if (archGroup.visible) archMarkers.forEach((a) => {
         a.m.rotation.y = el * 1.2 + a.ph;
         a.m.position.y = a.y + Math.sin(el * 2 + a.ph) * 0.18;
