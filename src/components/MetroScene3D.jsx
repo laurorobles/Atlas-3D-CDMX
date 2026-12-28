@@ -112,7 +112,7 @@ export default function MetroScene3D(props) {
     scene.fog = new THREE.FogExp2('#070b14', 0.003);
 
     const isMobile = window.innerWidth < 768;
-    const renderer = new THREE.WebGLRenderer({ antialias: !isMobile, powerPreference: 'high-performance' });
+    const renderer = new THREE.WebGLRenderer({ antialias: !isMobile, powerPreference: 'high-performance', preserveDrawingBuffer: true });
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.5 : 2));
     renderer.shadowMap.enabled = !isMobile;
@@ -1603,13 +1603,20 @@ export default function MetroScene3D(props) {
       histLakeMesh.scale.set(era.lakeScale, era.lakeScale, 1);
       calzadasGroup.visible = S.showHistory && !!era.showCalzadas;
       Object.entries(eraCityGroups).forEach(([yKey, grp]) => {
-        grp.visible = isHistoricalMode && S.showBuildings && Number(yKey) === era.year;
+        const mappedYr = era.year === 1970 || era.year === 1985 ? 1950 : era.year;
+        grp.visible = isHistoricalMode && S.showBuildings && Number(yKey) === mappedYr;
       });
 
-      // Metro lines (inaugurated in 1969!)
-      metroGroup.visible = !!S.showMetro && yr >= 1969;
-      lineGroups.forEach((g, id) => (g.visible = !!S.visibleLines[id]));
-      stationMeshes.forEach((m) => (m.visible = m.userData.marker.lines.some((l) => S.visibleLines[l.id])));
+      // Metro lines: chronological by opening year (1969 -> 2012), OR Ghost Metro overlay!
+      const showGhost = isHistoricalMode && !!S.ghostMetro;
+      metroGroup.visible = !!S.showMetro && (yr >= 1969 || showGhost);
+      const lineOpened = Object.fromEntries(METRO_LINES.map((l) => [l.id, Number(l.opened) || 1969]));
+      lineGroups.forEach((g, id) => {
+        g.visible = !!S.visibleLines[id] && (showGhost || yr >= lineOpened[id]);
+      });
+      stationMeshes.forEach((m) => {
+        m.visible = m.userData.marker.lines.some((l) => S.visibleLines[l.id] && (showGhost || yr >= Number(l.opened)));
+      });
 
       // Trains
       simTime = (simTime + dt * S.timeScale) % 86400;

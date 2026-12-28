@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
 import {
-  Layers, Search, X, Compass, Camera, Train, Radio, Eye, EyeOff, Box, Landmark, Bike, Zap, Activity, Wind, RotateCcw, Mountain, History, Music, BookOpen, ExternalLink, Sun, Moon, Route, SlidersHorizontal, Plus, Minus,
+  Layers, Search, X, Compass, Camera, Train, Radio, Eye, EyeOff, Box, Landmark, Bike, Zap, Activity, Wind, RotateCcw, Mountain, History, Music, BookOpen, ExternalLink, Sun, Moon, Route, SlidersHorizontal, Plus, Minus, Download, Ghost,
 } from 'lucide-react';
 import MetroScene3D from './components/MetroScene3D.jsx';
 import { OfficialStationBadge, SystemLogo, getStationIconClass } from './components/OfficialIcons.jsx';
@@ -201,6 +201,30 @@ export default function App() {
 
   const [activeTour, setActiveTour] = useState(null);
   const [isTopView, setIsTopView] = useState(false);
+  const [ghostMetro, setGhostMetro] = useState(false);
+
+  const capturePostcard = () => {
+    const srcCanvas = document.querySelector('canvas');
+    if (!srcCanvas) return;
+    const out = document.createElement('canvas');
+    out.width = srcCanvas.width;
+    out.height = srcCanvas.height;
+    const ctx = out.getContext('2d');
+    ctx.drawImage(srcCanvas, 0, 0);
+    // Watermark badge
+    const pad = 24;
+    ctx.fillStyle = 'rgba(10, 15, 28, 0.82)';
+    ctx.beginPath();
+    ctx.roundRect(pad, out.height - 76, 420, 52, 12);
+    ctx.fill();
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 20px "Space Grotesk", sans-serif';
+    ctx.fillText(`Atlas 3D CDMX · ${HISTORICAL_ERAS[eraIndex]?.label || 'Hoy'}`, pad + 18, out.height - 44);
+    const link = document.createElement('a');
+    link.download = `atlas-3d-cdmx-${HISTORICAL_ERAS[eraIndex]?.year || 'hoy'}.png`;
+    link.href = out.toDataURL('image/png');
+    link.click();
+  };
 
   // Live API states
   const [ecobiciStations, setEcobiciStations] = useState([]);
@@ -450,6 +474,7 @@ export default function App() {
         showCemeteries={show.cemeteries}
         showTerminals={show.terminals}
         showXochimilco={show.xochimilco}
+        ghostMetro={ghostMetro}
         selectedMarker={selected}
         ecobiciStations={ecobiciStations}
         timeScale={timeScale}
@@ -586,6 +611,9 @@ export default function App() {
               {lightMode ? 'Noche' : 'Día'}
             </button>
           </div>
+          <button className="tbtn" onClick={capturePostcard} title="Guardar postal 3D (PNG)">
+            <Download size={13} />
+          </button>
           <button className="tbtn" onClick={handleReset} title="Restablecer vista y capas">
             <RotateCcw size={13} />
           </button>
@@ -972,7 +1000,30 @@ export default function App() {
         <div className="glass timeline-bar">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
             <span style={{ fontSize: 12, fontWeight: 700, color: '#fbbf24' }}>{currentEra.title}</span>
-            <span className="desktop-only" style={{ fontSize: 11, color: '#94a3b8' }}>{fmtTime(sim.time)} · {sim.trains} trenes</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {currentEra.year < 2026 && (
+                <button
+                  onClick={() => setGhostMetro((g) => !g)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    padding: '3px 8px',
+                    borderRadius: 99,
+                    border: `1px solid ${ghostMetro ? '#38bdf8' : 'var(--line)'}`,
+                    background: ghostMetro ? 'rgba(56,189,248,0.22)' : 'transparent',
+                    color: ghostMetro ? '#fff' : '#94a3b8',
+                    fontSize: 10.5,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                  title="Superponer el Metro actual sobre esta época histórica"
+                >
+                  <Ghost size={11} /> Metro Hoy
+                </button>
+              )}
+              <span className="desktop-only" style={{ fontSize: 11, color: '#94a3b8' }}>{fmtTime(sim.time)} · {sim.trains} trenes</span>
+            </div>
           </div>
           <p style={{ fontSize: 11, color: '#cbd5e1', lineHeight: 1.35 }}>{currentEra.summary}</p>
           <div className="seg">

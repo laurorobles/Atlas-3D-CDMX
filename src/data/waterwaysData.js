@@ -31,6 +31,8 @@ export const XOCHIMILCO_ERA_SCALES = {
   1628: { scale: 1.75, opacity: 0.36, note: 'Lago virreinal activo; abasto de flores y verduras en canoas.' },
   1855: { scale: 1.35, opacity: 0.3, note: 'Reducción gradual; el Paseo de la Viga sigue siendo navegable.' },
   1950: { scale: 1.05, opacity: 0.22, note: 'Entubamiento de manantiales y retroceso por crecimiento urbano.' },
+  1970: { scale: 0.98, opacity: 0.2, note: 'Urbanización acelerada del sur de la ciudad.' },
+  1985: { scale: 0.92, opacity: 0.18, note: 'Declaratoria de Patrimonio Mundial UNESCO (1987).' },
   2026: { scale: 0.85, opacity: 0.16, note: '180 km de canales remanentes, Patrimonio UNESCO (1987) y refugio del ajolote.' },
 };
 
