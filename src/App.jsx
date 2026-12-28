@@ -18,6 +18,7 @@ import {
 } from './data/urbanLayersData.js';
 import { AIRPORTS_DATA, BUS_TERMINALS_DATA, RAIL_LINES_DATA, GUIDED_TOURS } from './data/terminalsData.js';
 import { XOCHIMILCO_CANALS, XOCHIMILCO_EMBARCADEROS, CDMX_WATER_BODIES } from './data/waterwaysData.js';
+import { ERA_POPULATION } from './data/populationData.js';
 
 const fmtTime = (s) => {
   const h = Math.floor(s / 3600) % 24;
@@ -137,6 +138,7 @@ export default function App() {
     cemeteries: false,
     terminals: true,
     xochimilco: true,
+    population: false,
   };
   const DEFAULT_SYSTEMS = {
     metrobus: true,
@@ -475,6 +477,7 @@ export default function App() {
         showCemeteries={show.cemeteries}
         showTerminals={show.terminals}
         showXochimilco={show.xochimilco}
+        showPopulation={show.population}
         ghostMetro={ghostMetro}
         selectedMarker={selected}
         ecobiciStations={ecobiciStations}
@@ -668,7 +671,8 @@ export default function App() {
                   <Toggle on={show.xitle} onClick={() => toggle('xitle')} icon="🌋" title="Derrame del Xitle (~250 d.C.)" sub="Pedregal de San Ángel / CU" color="#ea580c" />
                   <Toggle on={show.subsidence} onClick={() => toggle('subsidence')} icon="⬇️" title="Hundimientos (Subsidencia)" sub="Hasta 40 cm/año en zona lacustre" color="#e11d48" />
                   <Toggle on={show.culture} onClick={() => toggle('culture')} icon="🎨" title="Museos y Mercados Icónicos" sub="Antropología, Casa Azul, Merced…" color="#ec4899" />
-                  <Toggle on={show.history} onClick={() => toggle('history')} icon={<History size={14} />} title="Mapas Históricos (1325–Hoy)" sub="Lago antiguo y calzadas" color="#3b82f6" />
+                  <Toggle on={show.history} onClick={() => toggle('history')} icon={<History size={14} />} title="Mapas Históricos y Futuro" sub="1325 – 2500 (Línea de tiempo)" color="#3b82f6" />
+                  <Toggle on={show.population} onClick={() => toggle('population')} icon="👥" title="Densidad de Población 3D" sub="Evolución demográfica 1325–2500" color="#f43f5e" />
                 </div>
               </div>
 
@@ -1000,7 +1004,12 @@ export default function App() {
       {!hudHidden && show.history && (
         <div className="glass timeline-bar">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: '#fbbf24' }}>{currentEra.title}</span>
+            <span style={{ fontSize: 12, fontWeight: 700, color: '#fbbf24' }}>
+              {currentEra.title}{' '}
+              <span style={{ color: '#f472b6', fontWeight: 600, marginLeft: 6 }}>
+                · 👥 {ERA_POPULATION[currentEra.year]?.total || ''}
+              </span>
+            </span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               {currentEra.year < 2026 && (
                 <button

@@ -58,6 +58,7 @@ import {
   AMPHIBIOUS_CORRIDORS_2200,
   ARCOLOGIES_2500,
 } from '../data/futureData.js';
+import { ERA_POPULATION, POPULATION_NODES } from '../data/populationData.js';
 
 const KM_PER_UNIT = 111.2 / 360;
 const SLAB = 136;
@@ -1012,6 +1013,24 @@ export default function MetroScene3D(props) {
       interactables.push(disk);
     });
 
+    // ======================================================== 3D POPULATION DENSITY HEATMAP (1325 - 2500)
+    const popGroup = new THREE.Group();
+    scene.add(popGroup);
+    const popPillars = POPULATION_NODES.map((nd) => {
+      const { x, z } = geoToWorld(nd.lat, nd.lon);
+      const mat = new THREE.MeshStandardMaterial({
+        color: '#f43f5e',
+        emissive: '#e11d48',
+        emissiveIntensity: 0.7,
+        transparent: true,
+        opacity: 0.58,
+      });
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.2, 1, 16), mat);
+      cyl.position.set(x, 0.5, z);
+      popGroup.add(cyl);
+      return { mesh: cyl, mat, region: nd.region };
+    });
+
     // ======================================================== FUTURE PROJECTIONS (2050, 2100, 2200, 2500)
     const future2050Group = new THREE.Group();
     const future2100Group = new THREE.Group();
@@ -1614,6 +1633,26 @@ export default function MetroScene3D(props) {
       future2100Group.visible = isFutureMode && yr >= 2100;
       future2200Group.visible = isFutureMode && yr >= 2200;
       future2500Group.visible = isFutureMode && yr >= 2500;
+
+      // Dynamic 3D Population Density Heatmap synced to selected era!
+      popGroup.visible = !!S.showPopulation;
+      if (popGroup.visible) {
+        const pop = ERA_POPULATION[yr] || ERA_POPULATION[2026];
+        popPillars.forEach(({ mesh, mat, region }) => {
+          const w =
+            region === 'center' ? pop.centerWeight
+              : region === 'east' ? pop.eastWeight
+                : region === 'west' ? pop.westWeight
+                  : region === 'north' ? pop.northWeight
+                    : pop.southWeight;
+          const h = Math.max(0.25, w * 3.6);
+          mesh.scale.y += (h - mesh.scale.y) * 0.1;
+          mesh.position.y = mesh.scale.y / 2 + 0.12;
+          const colHex = w > 1.8 ? '#e11d48' : w > 1.0 ? '#f97316' : w > 0.45 ? '#eab308' : '#38bdf8';
+          mat.color.set(colHex);
+          mat.emissive.set(colHex);
+        });
+      }
 
       // Strict chronological filtering: only show elements that existed in `yr`!
       cityBase.visible = S.showCity && op > 0.02;
