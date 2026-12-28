@@ -34,6 +34,10 @@ export const XOCHIMILCO_ERA_SCALES = {
   1970: { scale: 0.98, opacity: 0.2, note: 'Urbanización acelerada del sur de la ciudad.' },
   1985: { scale: 0.92, opacity: 0.18, note: 'Declaratoria de Patrimonio Mundial UNESCO (1987).' },
   2026: { scale: 0.85, opacity: 0.16, note: '180 km de canales remanentes, Patrimonio UNESCO (1987) y refugio del ajolote.' },
+  2050: { scale: 1.05, opacity: 0.24, note: 'Restauración de humedales y parques esponja en el sur.' },
+  2100: { scale: 1.45, opacity: 0.32, note: 'Expansión del vaso regulador sur ante tormentas extremas.' },
+  2200: { scale: 1.9, opacity: 0.4, note: 'Reconexión progresiva de los lagos de Xochimilco y Texcoco.' },
+  2500: { scale: 2.35, opacity: 0.48, note: 'Gran Lago dulce del sur completamente regenerado.' },
 };
 
 export const XOCHIMILCO_EMBARCADEROS = [

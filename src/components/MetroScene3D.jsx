@@ -50,6 +50,14 @@ import {
   XOCHIMILCO_EMBARCADEROS,
   CDMX_WATER_BODIES,
 } from '../data/waterwaysData.js';
+import {
+  FUTURE_METRO_EXTENSIONS,
+  FUTURE_REGIONAL_RAIL,
+  SPONGE_PARKS_2050,
+  BIOCLIMATIC_TOWERS_2100,
+  AMPHIBIOUS_CORRIDORS_2200,
+  ARCOLOGIES_2500,
+} from '../data/futureData.js';
 
 const KM_PER_UNIT = 111.2 / 360;
 const SLAB = 136;
@@ -1004,6 +1012,85 @@ export default function MetroScene3D(props) {
       interactables.push(disk);
     });
 
+    // ======================================================== FUTURE PROJECTIONS (2050, 2100, 2200, 2500)
+    const future2050Group = new THREE.Group();
+    const future2100Group = new THREE.Group();
+    const future2200Group = new THREE.Group();
+    const future2500Group = new THREE.Group();
+    scene.add(future2050Group, future2100Group, future2200Group, future2500Group);
+
+    // 2050: Plan Maestro Metro Extensions + Mexico-Queretaro / AIFA Rail + Sponge Parks
+    FUTURE_METRO_EXTENSIONS.forEach((ext) => {
+      const pts = ext.points.map(([la, lo]) => toV(la, lo, -1.6));
+      const tube = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 28, 0.28, 8, false),
+        new THREE.MeshStandardMaterial({ color: ext.color, emissive: ext.color, emissiveIntensity: 1.15 })
+      );
+      tube.userData.marker = { markerType: 'future', name: ext.name, year: '2050 · Plan Maestro', description: 'Ampliación proyectada del Plan Maestro del Metro CDMX.', icon: '🚇', lat: ext.points[0][0], lon: ext.points[0][1], x: pts[0].x, z: pts[0].z, depthY: -1.6 };
+      future2050Group.add(tube);
+      interactables.push(tube);
+    });
+    FUTURE_REGIONAL_RAIL.forEach((rr) => {
+      const pts = rr.points.map(([la, lo]) => toV(la, lo, 1.8));
+      const tube = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 0.22, 8, false),
+        new THREE.MeshStandardMaterial({ color: rr.color, emissive: rr.color, emissiveIntensity: 1.2 })
+      );
+      tube.userData.marker = { markerType: 'future', name: rr.name, year: '2050', description: rr.desc, icon: '🚄', lat: rr.points[0][0], lon: rr.points[0][1], x: pts[0].x, z: pts[0].z, depthY: 1.8 };
+      future2050Group.add(tube);
+      interactables.push(tube);
+    });
+    SPONGE_PARKS_2050.forEach((sp) => {
+      const { x, z } = geoToWorld(sp.lat, sp.lon);
+      const pad = new THREE.Mesh(
+        new THREE.CylinderGeometry(sp.rx, sp.rx, 0.16, 28),
+        new THREE.MeshStandardMaterial({ color: '#10b981', emissive: '#059669', emissiveIntensity: 0.65, transparent: true, opacity: 0.65 })
+      );
+      pad.scale.set(1, 1, sp.rz / sp.rx);
+      pad.position.set(x, 0.18, z);
+      pad.userData.marker = { markerType: 'future', name: sp.name, year: '2050 · Ciudad Esponja', description: sp.desc, icon: '🌿', lat: sp.lat, lon: sp.lon, x, z, depthY: 0.2 };
+      future2050Group.add(pad);
+      interactables.push(pad);
+    });
+
+    // 2100: Bioclimatic Vertical Forests on Stable Rock
+    BIOCLIMATIC_TOWERS_2100.forEach((tw) => {
+      const { x, z } = geoToWorld(tw.lat, tw.lon);
+      const mesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.9, 1.3, tw.height, 8),
+        new THREE.MeshStandardMaterial({ color: '#34d399', emissive: '#059669', emissiveIntensity: 0.75, metalness: 0.4, roughness: 0.2 })
+      );
+      mesh.position.set(x, tw.height / 2, z);
+      mesh.userData.marker = { markerType: 'future', name: tw.name, year: '2100 · Adaptación', description: tw.desc, icon: '🏙️', lat: tw.lat, lon: tw.lon, x, z, depthY: tw.height / 2 };
+      future2100Group.add(mesh);
+      interactables.push(mesh);
+    });
+
+    // 2200: Amphibious Aerial Corridors over the Returned Lake
+    AMPHIBIOUS_CORRIDORS_2200.forEach((ac) => {
+      const pts = ac.points.map(([la, lo]) => toV(la, lo, 4.8));
+      const tube = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.2, 8, false),
+        new THREE.MeshStandardMaterial({ color: ac.color, emissive: ac.color, emissiveIntensity: 1.4 })
+      );
+      tube.userData.marker = { markerType: 'future', name: ac.name, year: '2200 · Ciudad Anfibia', description: ac.desc, icon: '🛸', lat: ac.points[0][0], lon: ac.points[0][1], x: pts[0].x, z: pts[0].z, depthY: 4.8 };
+      future2200Group.add(tube);
+      interactables.push(tube);
+    });
+
+    // 2500: Bio-Arcologies & Floating Biotechnology Tenochtitlan Island
+    ARCOLOGIES_2500.forEach((arc) => {
+      const { x, z } = geoToWorld(arc.lat, arc.lon);
+      const cone = new THREE.Mesh(
+        new THREE.ConeGeometry(2.6, arc.height, 6),
+        new THREE.MeshStandardMaterial({ color: '#2dd4bf', emissive: '#0d9488', emissiveIntensity: 0.9, transparent: true, opacity: 0.88 })
+      );
+      cone.position.set(x, arc.height / 2, z);
+      cone.userData.marker = { markerType: 'future', name: arc.name, year: '2500 · Cuenca Renacida', description: arc.desc, icon: '✨', lat: arc.lat, lon: arc.lon, x, z, depthY: arc.height / 2 };
+      future2500Group.add(cone);
+      interactables.push(cone);
+    });
+
     // ======================================================== MAJOR AVENUES
     const avenuesGroup = new THREE.Group();
     scene.add(avenuesGroup);
@@ -1518,9 +1605,15 @@ export default function MetroScene3D(props) {
         m.opacity = base * op;
         m.depthWrite = op > 0.85;
       });
-      const era = HISTORICAL_ERAS[S.eraIndex] || HISTORICAL_ERAS[HISTORICAL_ERAS.length - 1];
+      const era = HISTORICAL_ERAS[S.eraIndex] || HISTORICAL_ERAS[7];
       const isHistoricalMode = !!S.showHistory && era.year < 2026;
-      const yr = isHistoricalMode ? era.year : 2026;
+      const isFutureMode = !!S.showHistory && era.year > 2026;
+      const yr = S.showHistory ? era.year : 2026;
+
+      future2050Group.visible = isFutureMode && yr >= 2050;
+      future2100Group.visible = isFutureMode && yr >= 2100;
+      future2200Group.visible = isFutureMode && yr >= 2200;
+      future2500Group.visible = isFutureMode && yr >= 2500;
 
       // Strict chronological filtering: only show elements that existed in `yr`!
       cityBase.visible = S.showCity && op > 0.02;

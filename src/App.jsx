@@ -97,7 +97,8 @@ export default function App() {
   const [panelOpen, setPanelOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 768 : true));
   const [hudHidden, setHudHidden] = useState(false);
   const [zoomTrigger, setZoomTrigger] = useState(null);
-  const [eraIndex, setEraIndex] = useState(HISTORICAL_ERAS.length - 1); // Default: Hoy
+  const TODAY_ERA_INDEX = HISTORICAL_ERAS.findIndex((e) => e.year === 2026);
+  const [eraIndex, setEraIndex] = useState(TODAY_ERA_INDEX >= 0 ? TODAY_ERA_INDEX : 7); // Default: Hoy (2026)
   const [cityOpacity, setCityOpacity] = useState(88);
   const [glow, setGlow] = useState(55);
   const [topoExaggeration, setTopoExaggeration] = useState(1.6);
@@ -152,7 +153,7 @@ export default function App() {
     setShow(DEFAULT_SHOW);
     setVisibleSystems(DEFAULT_SYSTEMS);
     setVisibleLines(Object.fromEntries(METRO_LINES.map((l) => [l.id, true])));
-    setEraIndex(HISTORICAL_ERAS.length - 1);
+    setEraIndex(TODAY_ERA_INDEX >= 0 ? TODAY_ERA_INDEX : 7);
     setCityOpacity(88);
     setGlow(55);
     setTopoExaggeration(1.6);

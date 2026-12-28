@@ -85,6 +85,11 @@ export const DOCS_SECTIONS = [
         url: 'https://www.inah.gob.mx/',
         desc: 'Documentación de hallazgos en excavaciones del Metro (Ehécatl, Mamut de Talismán) y Drenaje Profundo.',
       },
+      {
+        name: 'UNAM ICAyCC / AGU — Subsidencia (150 años) y Clima CDMX',
+        url: 'https://www.atmosfera.unam.mx/',
+        desc: 'Proyecciones científicas de hundimiento de hasta 30 m, cambio climático (-25% lluvia) y transición a Ciudad Esponja (2050–2200).',
+      },
     ],
   },
 ];
